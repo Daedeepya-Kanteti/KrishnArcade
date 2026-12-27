@@ -16,12 +16,14 @@ import {
   BansuriCardArt,
   DahiHandiCardArt,
   DiyaIcon,
+  GokulDashCardArt,
   MakhanCardArt,
   PeacockFeatherIcon,
 } from './components/FestiveArtwork';
 import { MakhanChor } from './games/MakhanChor';
 import { BansuriEcho } from './games/BansuriEcho';
 import { DahiHandi } from './games/DahiHandi';
+import { GokulDash } from './games/GokulDash';
 import {
   clearPlayerFromLeaderboard,
   LeaderboardGameId,
@@ -38,7 +40,7 @@ import {
 } from './utils/sound';
 import { ArcadeStats, loadStats, resetStats, saveStats } from './utils/storage';
 
-type View = 'hub' | 'makhan' | 'bansuri' | 'dahi';
+type View = 'hub' | 'makhan' | 'bansuri' | 'dahi' | 'gokul';
 
 export default function App() {
   const [view, setView] = useState<View>('hub');
@@ -88,7 +90,10 @@ export default function App() {
         saveStats(next, playerName);
         if (playerName) {
           const totalCleared =
-            next.makhanLevelsCleared + next.bansuriLevelsCleared + next.dahiLevelsCleared;
+            next.makhanLevelsCleared +
+            next.bansuriLevelsCleared +
+            next.dahiLevelsCleared +
+            next.gokulLevelsCleared;
           const updatedBoard = recordLeaderboardScore({
             username: playerName,
             game,
@@ -153,6 +158,23 @@ export default function App() {
         }),
         (next) => Math.max(next.dahiBestScore, runScore),
         (next) => Math.max(next.dahiLevelsCleared, levelCleared)
+      );
+    },
+    [updateAndRecord]
+  );
+
+  const handleGokulResult = useCallback(
+    (deltaScore: number, runScore: number, levelCleared: number) => {
+      updateAndRecord(
+        'gokul',
+        (curr) => ({
+          ...curr,
+          festivalScore: curr.festivalScore + deltaScore,
+          gokulLevelsCleared: Math.max(curr.gokulLevelsCleared, levelCleared),
+          gokulBestScore: Math.max(curr.gokulBestScore, runScore),
+        }),
+        (next) => Math.max(next.gokulBestScore, runScore),
+        (next) => Math.max(next.gokulLevelsCleared, levelCleared)
       );
     },
     [updateAndRecord]
@@ -299,8 +321,8 @@ export default function App() {
               </div>
             </div>
 
-            {/* 3 Large Interactive Game Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7">
+            {/* 4 Large Interactive Game Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
               {/* Card 1: Makhan Chor */}
               <article
                 onClick={() => openGame('makhan')}
@@ -414,6 +436,44 @@ export default function App() {
                   </div>
                 </div>
               </article>
+
+              {/* Card 4: Gokul Dash 3D */}
+              <article
+                onClick={() => openGame('gokul')}
+                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-sky-300/25 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1.5 hover:border-sky-300/65 hover:shadow-[0_22px_48px_rgba(56,189,248,0.2)] active:scale-[0.985]"
+              >
+                <div className="aspect-[16/9] w-full overflow-hidden border-b border-sky-300/20 bg-[#122147]">
+                  <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
+                    <GokulDashCardArt />
+                  </div>
+                </div>
+                <div className="p-5 sm:p-6 flex flex-col flex-1">
+                  <div className="text-xs font-medium text-sky-200/90 mb-1.5">
+                    3D Lane Runner · 10 Levels
+                  </div>
+                  <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
+                    Gokul Dash 3D
+                  </h2>
+                  <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
+                    Sprint moonlit Vrindavan lanes, dodge carts &amp; guards, and charge your Peacock Shield.
+                  </p>
+                  <div className="mt-5 pt-4 border-t border-sky-300/15 flex items-center justify-between gap-3">
+                    <span className="text-xs text-cream-muted tabular-nums">
+                      Cleared: <strong className="text-cream">{stats.gokulLevelsCleared}/10</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openGame('gokul');
+                      }}
+                      className="arcade-btn arcade-btn-teal gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
+                    >
+                      Play Now
+                    </button>
+                  </div>
+                </div>
+              </article>
             </div>
           </main>
 
@@ -504,6 +564,20 @@ export default function App() {
           onSwitchPlayer={() => setShowSwitchModal(true)}
           onOpenLeaderboard={() => openLeaderboard('dahi')}
           onRecordResult={handleDahiResult}
+        />
+      )}
+
+      {view === 'gokul' && (
+        <GokulDash
+          playerName={playerName}
+          bestScore={stats.gokulBestScore}
+          levelsCleared={stats.gokulLevelsCleared}
+          muted={muted}
+          onToggleMute={toggleMute}
+          onBack={() => setView('hub')}
+          onSwitchPlayer={() => setShowSwitchModal(true)}
+          onOpenLeaderboard={() => openLeaderboard('gokul')}
+          onRecordResult={handleGokulResult}
         />
       )}
 

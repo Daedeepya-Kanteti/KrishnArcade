@@ -429,3 +429,43 @@ export function DahiHandiCardArt() {
     </svg>
   );
 }
+
+export function GokulDashCardArt() {
+  return (
+    <svg viewBox="0 0 320 180" fill="none" className="w-full h-full" aria-hidden="true">
+      <rect width="320" height="180" fill="url(#gdBg)" />
+      {/* Full moon glow */}
+      <circle cx="160" cy="40" r="24" fill="#FEF3C7" fillOpacity="0.2" />
+      <circle cx="160" cy="40" r="14" fill="#FFF8DC" fillOpacity="0.92" />
+      {/* 3-lane perspective road */}
+      <path d="M126 76H194L296 180H24L126 76Z" fill="#3B234A" />
+      <path d="M126 76H194L296 180H24L126 76Z" stroke="#FCD34D" strokeOpacity="0.35" strokeWidth="1.5" />
+      {/* Lane dividers */}
+      <line x1="148" y1="78" x2="112" y2="180" stroke="#FDE68A" strokeOpacity="0.55" strokeWidth="2" strokeDasharray="8 8" />
+      <line x1="172" y1="78" x2="208" y2="180" stroke="#FDE68A" strokeOpacity="0.55" strokeWidth="2" strokeDasharray="8 8" />
+      {/* Floating golden Makhan pots down lane */}
+      <g transform="translate(144 82) scale(0.45)">
+        <MakhanPotIcon className="w-16 h-16" />
+      </g>
+      <g transform="translate(206 108) scale(0.62)">
+        <MakhanPotIcon className="w-16 h-16" />
+      </g>
+      {/* Subtle speed streaks */}
+      <line x1="64" y1="108" x2="96" y2="86" stroke="#2DD4BF" strokeOpacity="0.45" strokeWidth="2" strokeLinecap="round" />
+      <line x1="256" y1="112" x2="224" y2="88" stroke="#FCD34D" strokeOpacity="0.45" strokeWidth="2" strokeLinecap="round" />
+      {/* Peacock Shield aura ring around dashing Krishna */}
+      <ellipse cx="160" cy="136" rx="34" ry="26" stroke="#2DD4BF" strokeWidth="2.2" strokeOpacity="0.65" />
+      <ellipse cx="160" cy="136" rx="28" ry="20" fill="#2DD4BF" fillOpacity="0.12" />
+      <g transform="translate(128 102) scale(1.0)">
+        <KrishnaIcon className="w-16 h-16" />
+      </g>
+      <defs>
+        <linearGradient id="gdBg" x1="0" y1="0" x2="320" y2="180" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#122147" />
+          <stop offset="0.55" stopColor="#1E1442" />
+          <stop offset="1" stopColor="#110924" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}

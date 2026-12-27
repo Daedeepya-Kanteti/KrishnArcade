@@ -15,6 +15,8 @@ export interface ArcadeStats {
   dahiLevelsCleared: number;
   dahiBestTiers: number;
   dahiBestScore: number;
+  gokulLevelsCleared: number;
+  gokulBestScore: number;
 }
 
 const DEFAULT_STATS: ArcadeStats = {
@@ -27,6 +29,8 @@ const DEFAULT_STATS: ArcadeStats = {
   dahiLevelsCleared: 0,
   dahiBestTiers: 0,
   dahiBestScore: 0,
+  gokulLevelsCleared: 0,
+  gokulBestScore: 0,
 };
 
 function clampLevel(val: unknown): number {
@@ -47,6 +51,8 @@ function sanitizeStats(parsed: Partial<ArcadeStats> | null | undefined): ArcadeS
     dahiLevelsCleared: clampLevel(parsed.dahiLevelsCleared),
     dahiBestTiers: Number.isFinite(parsed.dahiBestTiers) ? Number(parsed.dahiBestTiers) : 0,
     dahiBestScore: Number.isFinite(parsed.dahiBestScore) ? Number(parsed.dahiBestScore) : 0,
+    gokulLevelsCleared: clampLevel(parsed.gokulLevelsCleared),
+    gokulBestScore: Number.isFinite(parsed.gokulBestScore) ? Number(parsed.gokulBestScore) : 0,
   };
 }
 

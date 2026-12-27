@@ -18,10 +18,11 @@ interface LeaderboardModalProps {
 }
 
 const TABS: Array<{ id: LeaderboardGameId; label: string; shortLabel: string; levelMax: number }> = [
-  { id: 'festival', label: 'All Games (Festival Score)', shortLabel: 'All Games', levelMax: 30 },
+  { id: 'festival', label: 'All Games (Festival Score)', shortLabel: 'All Games', levelMax: 40 },
   { id: 'makhan', label: 'Makhan Chor 3D', shortLabel: 'Makhan Chor', levelMax: 10 },
   { id: 'bansuri', label: 'Bansuri Echo 3D', shortLabel: 'Bansuri Echo', levelMax: 10 },
   { id: 'dahi', label: 'Dahi Handi 3D', shortLabel: 'Dahi Handi', levelMax: 10 },
+  { id: 'gokul', label: 'Gokul Dash 3D', shortLabel: 'Gokul Dash', levelMax: 10 },
 ];
 
 export function LeaderboardModal({

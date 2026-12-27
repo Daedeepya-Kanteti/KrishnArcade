@@ -2,7 +2,7 @@
 // Structured with clean async-ready methods so it can later be swapped to
 // Firebase Firestore or Supabase without changing any game component.
 
-export type LeaderboardGameId = 'festival' | 'makhan' | 'bansuri' | 'dahi';
+export type LeaderboardGameId = 'festival' | 'makhan' | 'bansuri' | 'dahi' | 'gokul';
 
 export interface LeaderboardEntry {
   playerId: string; // normalized lowercase key for matching current player
@@ -18,6 +18,7 @@ export interface LeaderboardStore {
   makhan: LeaderboardEntry[];
   bansuri: LeaderboardEntry[];
   dahi: LeaderboardEntry[];
+  gokul: LeaderboardEntry[];
 }
 
 export interface RecordScoreInput {
@@ -98,6 +99,12 @@ function buildSeedStore(): LeaderboardStore {
       { playerId: 'devansh', username: 'Devansh', score: 1180, highestLevel: 4, updatedAt: now - h * 22, isDemo: true },
       { playerId: 'meera', username: 'Meera', score: 890, highestLevel: 3, updatedAt: now - h * 36, isDemo: true },
     ],
+    gokul: [
+      { playerId: 'radhika', username: 'Radhika', score: 2840, highestLevel: 8, updatedAt: now - h * 4, isDemo: true },
+      { playerId: 'devansh', username: 'Devansh', score: 1960, highestLevel: 6, updatedAt: now - h * 11, isDemo: true },
+      { playerId: 'aarav', username: 'Aarav', score: 1420, highestLevel: 5, updatedAt: now - h * 20, isDemo: true },
+      { playerId: 'meera', username: 'Meera', score: 920, highestLevel: 3, updatedAt: now - h * 34, isDemo: true },
+    ],
   };
 }
 
@@ -130,6 +137,7 @@ export function loadLeaderboard(): LeaderboardStore {
       makhan: sortEntries(isValidEntryArray(parsed.makhan) ? parsed.makhan : seed.makhan),
       bansuri: sortEntries(isValidEntryArray(parsed.bansuri) ? parsed.bansuri : seed.bansuri),
       dahi: sortEntries(isValidEntryArray(parsed.dahi) ? parsed.dahi : seed.dahi),
+      gokul: sortEntries(isValidEntryArray(parsed.gokul) ? parsed.gokul : seed.gokul),
     };
   } catch {
     return buildSeedStore();
@@ -213,6 +221,7 @@ export function clearPlayerFromLeaderboard(username: string): LeaderboardStore {
     makhan: strip(store.makhan).length ? strip(store.makhan) : seed.makhan,
     bansuri: strip(store.bansuri).length ? strip(store.bansuri) : seed.bansuri,
     dahi: strip(store.dahi).length ? strip(store.dahi) : seed.dahi,
+    gokul: strip(store.gokul).length ? strip(store.gokul) : seed.gokul,
   };
   saveLeaderboard(next);
   return next;
