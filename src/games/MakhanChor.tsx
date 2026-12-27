@@ -40,6 +40,8 @@ import {
   disposeThemeGroup,
   getLevelTheme,
   ThemeAnimItem,
+  updateThemeWallFade,
+  WallFadeEntry,
 } from '../three/makhanThemes';
 import { createOrbitCameraRig } from '../three/cameraRig';
 import { animateArticulatedCharacter, ArticulatedCharacterRig } from '../three/humanCharacter';
@@ -202,8 +204,8 @@ const LEVELS: LevelDef[] = [
       { x: 1, y: 2, kind: 'pillar' },
     ],
     feathers: 2,
-    par: 12,
-    maxMoves: 16,
+    par: 11,
+    maxMoves: 14,
     guards: [
       { id: 'g1', role: 'gopi', name: 'Gopi', x: 1, y: 1, cycle: ['E', 'S', 'W', 'S'], cone: false },
       { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 3, y: 1, cycle: ['S', 'E', 'N', 'W'], cone: true },
@@ -223,11 +225,11 @@ const LEVELS: LevelDef[] = [
       { x: 4, y: 4, kind: 'pillar' },
     ],
     feathers: 2,
-    par: 12,
-    maxMoves: 16,
+    par: 11,
+    maxMoves: 14,
     guards: [
       { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 2, cycle: ['W', 'S', 'E', 'N'], cone: true },
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 1, y: 1, cycle: ['E', 'S', 'E', 'N'], cone: false },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 1, y: 1, cycle: ['E', 'S', 'E', 'N'], cone: true },
       { id: 'g2', role: 'gopi', name: 'Gopi', x: 3, y: 4, cycle: ['N', 'W', 'S', 'W'], cone: false },
     ],
   },
@@ -245,8 +247,8 @@ const LEVELS: LevelDef[] = [
       { x: 4, y: 4, kind: 'pots' },
     ],
     feathers: 2,
-    par: 16,
-    maxMoves: 20,
+    par: 14,
+    maxMoves: 17,
     guards: [
       { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 3, cycle: ['W', 'N', 'E', 'S'], cone: true },
       { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 3, cycle: ['S', 'W', 'N', 'W'], cone: true },
@@ -268,10 +270,10 @@ const LEVELS: LevelDef[] = [
       { x: 2, y: 0, kind: 'pots' },
     ],
     feathers: 2,
-    par: 12,
+    par: 13,
     maxMoves: 16,
     guards: [
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 2, y: 3, cycle: ['S', 'E', 'N', 'W'], cone: false },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 2, y: 3, cycle: ['S', 'E', 'N', 'W'], cone: true },
       { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 3, y: 1, cycle: ['W', 'S', 'E', 'N'], cone: true },
       { id: 'g2', role: 'gopi', name: 'Gopi', x: 4, y: 1, cycle: ['S', 'S', 'W', 'S'], cone: false },
     ],
@@ -291,10 +293,10 @@ const LEVELS: LevelDef[] = [
       { x: 4, y: 4, kind: 'pots' },
     ],
     feathers: 2,
-    par: 12,
-    maxMoves: 16,
+    par: 11,
+    maxMoves: 14,
     guards: [
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 2, y: 4, cycle: ['N', 'E', 'N', 'W'], cone: false },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 2, y: 4, cycle: ['N', 'E', 'N', 'W'], cone: true },
       { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 1, cycle: ['S', 'W', 'N', 'E'], cone: true },
       { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 3, cycle: ['N', 'W', 'S', 'W'], cone: true },
       { id: 'g2', role: 'gopi', name: 'Gopi', x: 0, y: 2, cycle: ['E', 'S', 'E', 'E'], cone: false },
@@ -316,11 +318,11 @@ const LEVELS: LevelDef[] = [
       { x: 4, y: 4, kind: 'pillar' },
     ],
     feathers: 3,
-    par: 12,
-    maxMoves: 16,
+    par: 11,
+    maxMoves: 13,
     guards: [
       { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 1, y: 2, cycle: ['N', 'E', 'S', 'E'], cone: true },
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 3, cycle: ['S', 'E', 'N', 'W'], cone: false },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 3, cycle: ['S', 'E', 'N', 'W'], cone: true },
       { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 2, cycle: ['N', 'W', 'S', 'W'], cone: true },
       { id: 'g2', role: 'gopi', name: 'Gopi', x: 2, y: 0, cycle: ['E', 'S', 'S', 'S'], cone: false },
     ],
@@ -342,13 +344,13 @@ const LEVELS: LevelDef[] = [
       { x: 0, y: 1, kind: 'pots' },
     ],
     feathers: 3,
-    par: 12,
-    maxMoves: 16,
+    par: 11,
+    maxMoves: 13,
     guards: [
       { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 2, cycle: ['S', 'E', 'N', 'W'], cone: true },
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 4, cycle: ['N', 'E', 'W', 'N'], cone: false },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 4, cycle: ['N', 'E', 'W', 'N'], cone: true },
       { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 2, cycle: ['S', 'W', 'S', 'N'], cone: true },
-      { id: 'g2', role: 'gopi', name: 'Gopi', x: 1, y: 0, cycle: ['E', 'S', 'E', 'E'], cone: false },
+      { id: 'g2', role: 'gopi', name: 'Gopi', x: 1, y: 0, cycle: ['E', 'S', 'E', 'E'], cone: true },
     ],
   },
 ];
@@ -1014,6 +1016,7 @@ export function MakhanChor({
     const themeGroup = new THREE.Group();
     scene.add(themeGroup);
     let themeAnimItems: ThemeAnimItem[] = [];
+    let themeFadeEntries: WallFadeEntry[] = [];
 
     // Four corner glowing lantern pillars with real PointLights & additive halo sprites
     const lanternLights: Array<{ light: THREE.PointLight; halo: THREE.Sprite; baseInt: number; phase: number }> = [];
@@ -1265,6 +1268,7 @@ export function MakhanChor({
       const built = buildThemeEnvironment(lvl.level, boardSpan, glowTex, stoneBump);
       themeGroup.add(built.group);
       themeAnimItems = built.animItems;
+      themeFadeEntries = built.fadeEntries;
 
       // Playable tile obstacles themed to match this room
       lvl.obstacles.forEach((o) => {
@@ -1389,12 +1393,12 @@ export function MakhanChor({
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button === 2 || camRig.isTwoFingerActive()) return;
+      if (e.button === 2 || e.button === 1 || e.shiftKey || camRig.isTwoFingerActive() || camRig.isOrbitDragging()) return;
       if ((e.target as Element | null)?.closest?.('button')) return;
       if (!gestureActive) beginGesture(e.clientX, e.clientY);
     };
     const onPointerMove = (e: PointerEvent) => {
-      if (camRig.isTwoFingerActive()) {
+      if (camRig.isTwoFingerActive() || camRig.isOrbitDragging()) {
         cancelGesture();
         return;
       }
@@ -1592,6 +1596,7 @@ export function MakhanChor({
         krishnaObj.position.x * 0.24,
         krishnaObj.position.z * 0.18
       );
+      updateThemeWallFade(themeFadeEntries, camera.position, dt);
       if (shakeRef.current > 0) {
         shakeRef.current = Math.max(0, shakeRef.current - dt);
         const s = shakeRef.current * 0.42;
@@ -1760,7 +1765,7 @@ export function MakhanChor({
             playButtonTap();
             sceneApiRef.current?.resetCamera();
           }}
-          title="Reset camera (right-drag / Q·E / two-finger twist to orbit)"
+          title="Reset camera (Right/Middle/Shift+Left drag, Q·E, Scroll, or 2-finger drag)"
           aria-label="Reset camera"
           className="arcade-btn arcade-btn-ghost absolute top-3 right-3 z-10 flex h-9 w-9 items-center justify-center rounded-lg bg-[#120a2c]/82 text-amber-200/90 hover:text-amber-100"
         >

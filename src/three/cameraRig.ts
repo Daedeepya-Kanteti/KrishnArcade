@@ -1,5 +1,6 @@
 // Shared damped spherical 3D orbit/zoom camera controller for KrishnArcade arenas.
-// Desktop: Right-click drag (or Q/E keys) to rotate, scroll wheel to gently zoom.
+// Desktop: Right-click drag, middle-click drag, Shift + Left-click drag, or Q/E keys to rotate;
+// scroll wheel to gently zoom within safe bounds.
 // Mobile/Touch: Two-finger drag/twist to rotate & gentle pinch-zoom (never conflicts
 // with single-finger tap/swipe/virtual joystick gameplay controls).
 
@@ -27,6 +28,7 @@ export interface OrbitCameraRig {
   reset: () => void;
   setDefaults: (radius: number, phi?: number, theta?: number) => void;
   isTwoFingerActive: () => boolean;
+  isOrbitDragging: () => boolean;
   dispose: () => void;
 }
 
@@ -53,8 +55,9 @@ export function createOrbitCameraRig(
   const curLook = new THREE.Vector3(0, 0.4, 0);
   const keysHeld = new Set<string>();
 
-  // Desktop right-click drag state
-  let rightDragging = false;
+  // Desktop orbit drag state (right-click, middle-click, or Shift + left-click)
+  let orbitDragging = false;
+  let activeButton = -1;
   let lastMouseX = 0;
   let lastMouseY = 0;
 
@@ -68,24 +71,37 @@ export function createOrbitCameraRig(
     e.preventDefault();
   };
 
+  const onAuxClick = (e: MouseEvent) => {
+    if (e.button === 1) e.preventDefault();
+  };
+
   const onMouseDown = (e: MouseEvent) => {
-    if (e.button === 2) {
-      rightDragging = true;
-      lastMouseX = e.clientX;
-      lastMouseY = e.clientY;
-    }
+    const isOrbitTrigger =
+      e.button === 2 || e.button === 1 || (e.button === 0 && e.shiftKey);
+    if (!isOrbitTrigger) return;
+    if (e.button === 1) e.preventDefault();
+    orbitDragging = true;
+    activeButton = e.button;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+    listenEl.style.cursor = 'grabbing';
   };
   const onMouseMove = (e: MouseEvent) => {
-    if (!rightDragging) return;
+    if (!orbitDragging) return;
     const dx = e.clientX - lastMouseX;
     const dy = e.clientY - lastMouseY;
     lastMouseX = e.clientX;
     lastMouseY = e.clientY;
-    targetTheta -= dx * 0.0068;
-    targetPhi = Math.max(minPhi, Math.min(maxPhi, targetPhi - dy * 0.0052));
+    targetTheta -= dx * 0.0072;
+    targetPhi = Math.max(minPhi, Math.min(maxPhi, targetPhi - dy * 0.0056));
   };
   const onMouseUp = (e: MouseEvent) => {
-    if (e.button === 2) rightDragging = false;
+    if (!orbitDragging) return;
+    if (e.button === activeButton || activeButton === -1) {
+      orbitDragging = false;
+      activeButton = -1;
+      listenEl.style.cursor = '';
+    }
   };
 
   const onWheel = (e: WheelEvent) => {
@@ -133,6 +149,8 @@ export function createOrbitCameraRig(
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     const k = e.key.toLowerCase();
     if (k === 'q' || k === 'e') keysHeld.add(k);
   };
@@ -141,12 +159,15 @@ export function createOrbitCameraRig(
     keysHeld.delete(k);
   };
   const onBlur = () => {
-    rightDragging = false;
+    orbitDragging = false;
+    activeButton = -1;
     twoFinger = false;
     keysHeld.clear();
+    listenEl.style.cursor = '';
   };
 
   listenEl.addEventListener('contextmenu', onContextMenu);
+  listenEl.addEventListener('auxclick', onAuxClick);
   listenEl.addEventListener('mousedown', onMouseDown);
   window.addEventListener('mousemove', onMouseMove);
   window.addEventListener('mouseup', onMouseUp);
@@ -198,8 +219,10 @@ export function createOrbitCameraRig(
       }
     },
     isTwoFingerActive: () => twoFinger,
+    isOrbitDragging: () => orbitDragging,
     dispose: () => {
       listenEl.removeEventListener('contextmenu', onContextMenu);
+      listenEl.removeEventListener('auxclick', onAuxClick);
       listenEl.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
@@ -211,6 +234,7 @@ export function createOrbitCameraRig(
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      listenEl.style.cursor = '';
     },
   };
 }

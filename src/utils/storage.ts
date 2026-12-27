@@ -77,14 +77,84 @@ function savePlayerMap(map: Record<string, ArcadeStats>): void {
   }
 }
 
+export const GUEST_PLAYER_ID = '__guest__';
+const PROFILE_NAMES_KEY = 'krishnarcade_profile_names_v1';
+
+export interface SavedPlayerProfile {
+  id: string;
+  name: string;
+  festivalScore: number;
+  totalLevels: number;
+}
+
+function loadProfileNames(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(PROFILE_NAMES_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+function saveProfileNames(names: Record<string, string>): void {
+  try {
+    localStorage.setItem(PROFILE_NAMES_KEY, JSON.stringify(names));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function rememberPlayerProfile(playerName: string): void {
+  const clean = playerName.trim().replace(/\s+/g, ' ').slice(0, 20);
+  if (!clean) return;
+  const id = normalizePlayerId(clean);
+  if (!id || id === GUEST_PLAYER_ID) return;
+  const names = loadProfileNames();
+  names[id] = clean;
+  saveProfileNames(names);
+}
+
+export function listSavedPlayers(): SavedPlayerProfile[] {
+  const map = loadPlayerMap();
+  const names = loadProfileNames();
+  const ids = new Set<string>([...Object.keys(map), ...Object.keys(names)]);
+  const list: SavedPlayerProfile[] = [];
+  ids.forEach((id) => {
+    if (!id || id === GUEST_PLAYER_ID) return;
+    const st = sanitizeStats(map[id]);
+    const displayName =
+      names[id] || id.charAt(0).toUpperCase() + id.slice(1);
+    const totalLevels =
+      st.makhanLevelsCleared +
+      st.kaliyaLevelsCleared +
+      st.dahiLevelsCleared +
+      st.gokulLevelsCleared +
+      st.matkaLevelsCleared;
+    list.push({
+      id,
+      name: displayName,
+      festivalScore: st.festivalScore,
+      totalLevels,
+    });
+  });
+  return list.sort((a, b) => {
+    if (b.festivalScore !== a.festivalScore) return b.festivalScore - a.festivalScore;
+    if (b.totalLevels !== a.totalLevels) return b.totalLevels - a.totalLevels;
+    return a.name.localeCompare(b.name);
+  });
+}
+
 export function loadStats(playerName?: string | null): ArcadeStats {
   try {
     if (playerName) {
-      const id = normalizePlayerId(playerName);
+      const id = playerName === GUEST_PLAYER_ID ? GUEST_PLAYER_ID : normalizePlayerId(playerName);
       const map = loadPlayerMap();
       if (map[id]) return sanitizeStats(map[id]);
       return { ...DEFAULT_STATS };
     }
+    const map = loadPlayerMap();
+    if (map[GUEST_PLAYER_ID]) return sanitizeStats(map[GUEST_PLAYER_ID]);
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_STATS };
     return sanitizeStats(JSON.parse(raw) as Partial<ArcadeStats>);
@@ -96,12 +166,17 @@ export function loadStats(playerName?: string | null): ArcadeStats {
 export function saveStats(stats: ArcadeStats, playerName?: string | null): void {
   try {
     if (playerName) {
-      const id = normalizePlayerId(playerName);
+      const id = playerName === GUEST_PLAYER_ID ? GUEST_PLAYER_ID : normalizePlayerId(playerName);
       const map = loadPlayerMap();
       map[id] = sanitizeStats(stats);
       savePlayerMap(map);
+      if (id !== GUEST_PLAYER_ID) {
+        rememberPlayerProfile(playerName);
+      }
     } else {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeStats(stats)));
+      const map = loadPlayerMap();
+      map[GUEST_PLAYER_ID] = sanitizeStats(stats);
+      savePlayerMap(map);
     }
   } catch {
     // ignore storage errors
@@ -113,4 +188,3 @@ export function resetStats(playerName?: string | null): ArcadeStats {
   saveStats(fresh, playerName);
   return fresh;
 }
-

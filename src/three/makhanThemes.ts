@@ -588,30 +588,233 @@ function addGrainSack(group: THREE.Group, x: number, y: number, z: number, scale
   group.add(s);
 }
 
-function addParapet(
-  group: THREE.Group,
+export type WallEdge = 'N' | 'S' | 'E' | 'W';
+
+export interface WallFadeEntry {
+  edge: WallEdge;
+  normalX: number;
+  normalZ: number;
+  materials: Array<{ mat: THREE.MeshStandardMaterial; baseOpacity: number }>;
+  curOpacity: number;
+}
+
+const EDGE_NORMALS: Record<WallEdge, [number, number]> = {
+  N: [0, -1],
+  S: [0, 1],
+  E: [1, 0],
+  W: [-1, 0],
+};
+
+function makeFadeEdgeGroup(parent: THREE.Group, edge: WallEdge, list: WallFadeEntry[]): THREE.Group {
+  const g = new THREE.Group();
+  g.userData.wallEdge = edge;
+  parent.add(g);
+  const [nx, nz] = EDGE_NORMALS[edge];
+  list.push({ edge, normalX: nx, normalZ: nz, materials: [], curOpacity: 1 });
+  return g;
+}
+
+function collectFadeMaterials(edgeGroup: THREE.Group, entry: WallFadeEntry): void {
+  const seen = new Set<THREE.Material>();
+  edgeGroup.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.material) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    mats.forEach((m) => {
+      if (m instanceof THREE.MeshStandardMaterial && !seen.has(m)) {
+        seen.add(m);
+        // Clone shared edge materials once if needed so fading one edge never fades another
+        entry.materials.push({ mat: m, baseOpacity: m.opacity ?? 1 });
+      }
+    });
+  });
+}
+
+/** Smoothly fades any perimeter wall/tall prop sitting between camera and the 6x6 board. */
+export function updateThemeWallFade(
+  fadeEntries: WallFadeEntry[],
+  cameraPos: THREE.Vector3,
+  dt: number
+): void {
+  const len = Math.hypot(cameraPos.x, cameraPos.z) || 1;
+  const cx = cameraPos.x / len;
+  const cz = cameraPos.z / len;
+
+  for (let i = 0; i < fadeEntries.length; i++) {
+    const e = fadeEntries[i];
+    const dot = cx * e.normalX + cz * e.normalZ;
+    // Fade down smoothly whenever this edge faces the camera between camera and board
+    const target = dot > 0.42 ? 0.16 : dot > 0.25 ? THREE.MathUtils.lerp(1, 0.16, (dot - 0.25) / 0.17) : 1;
+    e.curOpacity = THREE.MathUtils.damp(e.curOpacity, target, 8.5, dt);
+    const needTransparent = e.curOpacity < 0.985;
+    for (let m = 0; m < e.materials.length; m++) {
+      const ref = e.materials[m];
+      const finalOp = ref.baseOpacity * e.curOpacity;
+      if (ref.mat.transparent !== needTransparent) {
+        ref.mat.transparent = needTransparent;
+        ref.mat.depthWrite = !needTransparent;
+        ref.mat.needsUpdate = true;
+      }
+      ref.mat.opacity = finalOp;
+    }
+  }
+}
+
+type WallLayoutKind = 'openCorners' | 'sideAlleys' | 'archBorder' | 'recessedPillars';
+
+function addEdgeWallSegment(
+  edgeGroup: THREE.Group,
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  h: number,
+  wallMat: THREE.Material,
+  capMat: THREE.Material
+): void {
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+  body.position.set(x, h / 2 - 0.02, z);
+  body.castShadow = true;
+  body.receiveShadow = true;
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.1, d + 0.08), capMat);
+  cap.position.set(x, h + 0.03, z);
+  cap.castShadow = true;
+  cap.receiveShadow = true;
+  edgeGroup.add(body, cap);
+}
+
+/** Builds one of 4 varied architectural wall layouts across all 4 edges with unique fadeable materials. */
+function buildVariedPerimeterWalls(
+  layout: WallLayoutKind,
+  edges: Record<WallEdge, THREE.Group>,
   wallDist: number,
   boardSpan: number,
-  wallMat: THREE.Material,
-  capMat: THREE.Material,
-  sideH = 0.62,
-  backH = 0.72
+  wallColor: number,
+  capColor: number,
+  stoneBump: THREE.Texture,
+  rough = 0.86,
+  metal = 0.05
 ): void {
-  const addWall = (x: number, z: number, w: number, d: number, h: number) => {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
-    body.position.set(x, h / 2 - 0.02, z);
-    body.castShadow = true;
-    body.receiveShadow = true;
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.1, d + 0.08), capMat);
-    cap.position.set(x, h + 0.03, z);
-    cap.castShadow = true;
-    cap.receiveShadow = true;
-    group.add(body, cap);
-  };
-  addWall(-wallDist, 0, 0.28, boardSpan + 0.56, sideH);
-  addWall(wallDist, 0, 0.28, boardSpan + 0.56, sideH);
-  addWall(0, -wallDist, boardSpan + 0.56, 0.28, backH);
-  addWall(0, wallDist, boardSpan + 0.56, 0.22, 0.14);
+  const makePair = () => ({
+    wall: new THREE.MeshStandardMaterial({
+      color: wallColor,
+      roughness: rough,
+      metalness: metal,
+      bumpMap: stoneBump,
+      bumpScale: 0.03,
+      flatShading: true,
+    }),
+    cap: new THREE.MeshStandardMaterial({
+      color: capColor,
+      roughness: Math.max(0.28, rough - 0.14),
+      metalness: Math.min(0.85, metal + 0.06),
+      bumpMap: stoneBump,
+      bumpScale: 0.025,
+      flatShading: true,
+    }),
+  });
+
+  const fullLen = boardSpan + 0.6;
+  const halfSeg = (fullLen - 1.9) * 0.5;
+  const segOffset = halfSeg * 0.5 + 0.95;
+
+  if (layout === 'archBorder') {
+    // Low border on ALL 4 edges with central arched doorway openings
+    (['N', 'S', 'E', 'W'] as WallEdge[]).forEach((edge) => {
+      const { wall, cap } = makePair();
+      const g = edges[edge];
+      const isNS = edge === 'N' || edge === 'S';
+      const sign = edge === 'N' || edge === 'W' ? -1 : 1;
+      const h = edge === 'N' ? 0.68 : 0.56;
+      if (isNS) {
+        addEdgeWallSegment(g, -segOffset, sign * wallDist, halfSeg, 0.28, h, wall, cap);
+        addEdgeWallSegment(g, segOffset, sign * wallDist, halfSeg, 0.28, h, wall, cap);
+        // Gateposts framing doorway opening
+        [-0.95, 0.95].forEach((gx) => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.38, h + 0.42, 0.38), cap);
+          post.position.set(gx, (h + 0.42) / 2 - 0.02, sign * wallDist);
+          post.castShadow = true;
+          g.add(post);
+        });
+      } else {
+        addEdgeWallSegment(g, sign * wallDist, -segOffset, 0.28, halfSeg, h, wall, cap);
+        addEdgeWallSegment(g, sign * wallDist, segOffset, 0.28, halfSeg, h, wall, cap);
+        [-0.95, 0.95].forEach((gz) => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.38, h + 0.42, 0.38), cap);
+          post.position.set(sign * wallDist, (h + 0.42) / 2 - 0.02, gz);
+          post.castShadow = true;
+          g.add(post);
+        });
+      }
+    });
+  } else if (layout === 'sideAlleys') {
+    // Opposing taller East/West alley walls with breezy open North/South sightlines
+    (['E', 'W'] as WallEdge[]).forEach((edge) => {
+      const { wall, cap } = makePair();
+      const sign = edge === 'W' ? -1 : 1;
+      addEdgeWallSegment(edges[edge], sign * wallDist, 0, 0.32, fullLen, 0.92, wall, cap);
+      // Small decorative buttresses along each side alley
+      [-1.9, 1.9].forEach((pz) => {
+        const butt = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.15, 0.48), cap);
+        butt.position.set(sign * (wallDist + 0.12), 0.56, pz);
+        butt.castShadow = true;
+        edges[edge].add(butt);
+      });
+    });
+    // Low stone step curbs on N/S corners only so alleys feel connected
+    (['N', 'S'] as WallEdge[]).forEach((edge) => {
+      const { wall, cap } = makePair();
+      const sign = edge === 'N' ? -1 : 1;
+      addEdgeWallSegment(edges[edge], -wallDist + 0.85, sign * wallDist, 1.4, 0.24, 0.34, wall, cap);
+      addEdgeWallSegment(edges[edge], wallDist - 0.85, sign * wallDist, 1.4, 0.24, 0.34, wall, cap);
+    });
+  } else if (layout === 'recessedPillars') {
+    // Recessed North pavilion back wall + freestanding colonnade pillars around all other edges
+    const { wall: nw, cap: nc } = makePair();
+    addEdgeWallSegment(edges.N, 0, -wallDist - 0.55, fullLen + 0.8, 0.32, 0.82, nw, nc);
+    (['S', 'E', 'W'] as WallEdge[]).forEach((edge) => {
+      const { wall, cap } = makePair();
+      const isNS = edge === 'S';
+      const sign = edge === 'W' ? -1 : 1;
+      [-2.35, -0.78, 0.78, 2.35].forEach((off) => {
+        const px = isNS ? off : sign * (wallDist + 0.28);
+        const pz = isNS ? wallDist + 0.28 : off;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.22, 0.5), cap);
+        base.position.set(px, 0.09, pz);
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.35, 8), wall);
+        shaft.position.set(px, 0.86, pz);
+        shaft.castShadow = true;
+        const top = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.46), cap);
+        top.position.set(px, 1.6, pz);
+        edges[edge].add(base, shaft, top);
+      });
+    });
+  } else {
+    // 'openCorners' — open airy courtyard with corner posts only (no continuous walls!)
+    (['N', 'S', 'E', 'W'] as WallEdge[]).forEach((edge) => {
+      const { wall, cap } = makePair();
+      const isNS = edge === 'N' || edge === 'S';
+      const sign = edge === 'N' || edge === 'W' ? -1 : 1;
+      if (isNS) {
+        [-wallDist, wallDist].forEach((cx) => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.92, 0.46), wall);
+          post.position.set(cx, 0.44, sign * wallDist);
+          post.castShadow = true;
+          const capMesh = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.14, 0.58), cap);
+          capMesh.position.set(cx, 0.96, sign * wallDist);
+          edges[edge].add(post, capMesh);
+        });
+      } else {
+        // Low short mid-edge plinth markers
+        const marker = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.44, 1.2), wall);
+        marker.position.set(sign * wallDist, 0.2, 0);
+        marker.castShadow = true;
+        const mCap = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 1.3), cap);
+        mCap.position.set(sign * wallDist, 0.46, 0);
+        edges[edge].add(marker, mCap);
+      }
+    });
+  }
 }
 
 // ── Main Per-Level Perimeter Environment Builder ───────────────────────────────
@@ -621,145 +824,114 @@ export function buildThemeEnvironment(
   boardSpan: number,
   glowTex: THREE.Texture,
   stoneBump: THREE.Texture
-): { group: THREE.Group; animItems: ThemeAnimItem[] } {
+): { group: THREE.Group; animItems: ThemeAnimItem[]; fadeEntries: WallFadeEntry[] } {
   const group = new THREE.Group();
   const animItems: ThemeAnimItem[] = [];
+  const fadeEntries: WallFadeEntry[] = [];
   const wallDist = boardSpan / 2 + 0.24;
 
-  // Common perimeter stone materials using shared bump map (never disposed on swap)
-  const stoneMat = (hex: number, rough = 0.86, metal = 0.05) =>
-    new THREE.MeshStandardMaterial({
-      color: hex,
-      roughness: rough,
-      metalness: metal,
-      bumpMap: stoneBump,
-      bumpScale: 0.03,
-      flatShading: true,
-    });
+  const edges: Record<WallEdge, THREE.Group> = {
+    N: makeFadeEdgeGroup(group, 'N', fadeEntries),
+    S: makeFadeEdgeGroup(group, 'S', fadeEntries),
+    E: makeFadeEdgeGroup(group, 'E', fadeEntries),
+    W: makeFadeEdgeGroup(group, 'W', fadeEntries),
+  };
 
   if (level === 1) {
-    // ── 1. VERANDA SNEAK — Carved wooden balustrade, beams, hanging plants ──
+    // ── 1. VERANDA SNEAK — Open corner timber veranda posts, sparse low balustrades & hanging planters on all sides ──
+    buildVariedPerimeterWalls('openCorners', edges, wallDist, boardSpan, 0x6f3e22, 0x9b5a34, stoneBump, 0.84, 0.04);
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x6f3e22, roughness: 0.86, flatShading: true });
     const railMat = new THREE.MeshStandardMaterial({ color: 0x9b5a34, roughness: 0.72, flatShading: true });
 
-    const addBalustrade = (x: number, z: number, len: number, alongX: boolean) => {
+    const addShortBalustrade = (edge: WallEdge, x: number, z: number, len: number, alongX: boolean) => {
       const topRail = new THREE.Mesh(
-        new THREE.BoxGeometry(alongX ? len : 0.16, 0.1, alongX ? 0.16 : len),
+        new THREE.BoxGeometry(alongX ? len : 0.14, 0.09, alongX ? 0.14 : len),
         railMat
       );
-      topRail.position.set(x, 0.72, z);
-      topRail.castShadow = true;
-      const botRail = new THREE.Mesh(
-        new THREE.BoxGeometry(alongX ? len : 0.18, 0.12, alongX ? 0.18 : len),
-        woodMat
-      );
-      botRail.position.set(x, 0.08, z);
-      group.add(topRail, botRail);
-      const count = Math.floor(len / 0.62);
+      topRail.position.set(x, 0.62, z);
+      edges[edge].add(topRail);
+      const count = Math.max(2, Math.floor(len / 0.68));
       for (let i = 0; i <= count; i++) {
         const off = -len / 2 + (i / count) * len;
-        const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.06, 0.62, 6), railMat);
-        bal.position.set(alongX ? x + off : x, 0.4, alongX ? z : z + off);
+        const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.052, 0.54, 6), woodMat);
+        bal.position.set(alongX ? x + off : x, 0.32, alongX ? z : z + off);
         bal.castShadow = true;
-        group.add(bal);
+        edges[edge].add(bal);
       }
     };
-    addBalustrade(0, -wallDist, boardSpan + 0.56, true);
-    addBalustrade(-wallDist, 0, boardSpan + 0.56, false);
-    addBalustrade(wallDist, 0, boardSpan + 0.56, false);
+    addShortBalustrade('N', -1.8, -wallDist, 2.0, true);
+    addShortBalustrade('N', 1.8, -wallDist, 2.0, true);
+    addShortBalustrade('S', 1.8, wallDist, 1.8, true);
+    addShortBalustrade('W', -wallDist, 1.4, 2.1, false);
+    addShortBalustrade('E', wallDist, -1.4, 2.1, false);
 
-    // Overhead rear wooden beam holding hanging potted plants
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(boardSpan + 1.2, 0.22, 0.24), woodMat);
+    // Overhead pergola hanging planters on North & East corners
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(boardSpan + 0.8, 0.18, 0.2), woodMat);
     beam.position.set(0, 2.95, -wallDist);
-    beam.castShadow = true;
-    group.add(beam);
-    [-2.4, 2.4].forEach((px) => {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.95, 0.26), woodMat);
+    edges.N.add(beam);
+    [-2.2, 2.2].forEach((px) => {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.95, 0.22), woodMat);
       col.position.set(px, 1.47, -wallDist);
       col.castShadow = true;
-      group.add(col);
+      edges.N.add(col);
     });
-    [-1.6, 0, 1.6].forEach((px, i) => {
-      addHangingPlanter(group, animItems, px, 2.86, -wallDist + 0.14, i * 1.4);
-      addDiya(group, animItems, glowTex, px, 0.8, -wallDist, i * 1.1);
+    [-1.4, 1.4].forEach((px, i) => addHangingPlanter(edges.N, animItems, px, 2.86, -wallDist + 0.12, i * 1.4));
+    [-1.8, 1.8].forEach((dx, i) => {
+      addDiya(edges.N, animItems, glowTex, dx, 0.68, -wallDist, i);
+      addDiya(edges.S, animItems, glowTex, -dx * 0.8, 0.28, wallDist, i + 3);
     });
-    [-1.5, 1.5].forEach((pz, i) => {
-      addDiya(group, animItems, glowTex, -wallDist, 0.8, pz, i + 4);
-      addDiya(group, animItems, glowTex, wallDist, 0.8, pz, i + 7);
-    });
+    addDiya(edges.W, animItems, glowTex, -wallDist, 0.56, 0, 6);
+    addDiya(edges.E, animItems, glowTex, wallDist, 0.56, 0, 7);
   } else if (level === 2) {
-    // ── 2. GARDEN EDGE — Wooden fence, flowering marigold beds, low-poly trees ──
-    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.92, flatShading: true });
+    // ── 2. GARDEN EDGE — Open corner posts, mossy beds & leafy trees framing all 4 edges ──
+    buildVariedPerimeterWalls('openCorners', edges, wallDist, boardSpan, 0x5c4228, 0x7c8f78, stoneBump, 0.9, 0.02);
     const bushMat = new THREE.MeshStandardMaterial({ color: 0x1e5c31, roughness: 0.88, flatShading: true });
     const flowerColors = [0xf97316, 0xfacc15, 0xf43f5e, 0xfb923c];
 
-    // Rustic fence posts & rails along back & sides
-    const addFence = (x: number, z: number, len: number, alongX: boolean) => {
-      const rail1 = new THREE.Mesh(
-        new THREE.BoxGeometry(alongX ? len : 0.08, 0.08, alongX ? 0.08 : len),
-        fenceMat
-      );
-      rail1.position.set(x, 0.56, z);
-      const rail2 = rail1.clone();
-      rail2.position.y = 0.28;
-      group.add(rail1, rail2);
-      const posts = 6;
-      for (let i = 0; i <= posts; i++) {
-        const off = -len / 2 + (i / posts) * len;
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 0.14), fenceMat);
-        post.position.set(alongX ? x + off : x, 0.37, alongX ? z : z + off);
-        post.castShadow = true;
-        group.add(post);
-      }
-    };
-    addFence(0, -wallDist - 0.15, boardSpan + 1.0, true);
-    addFence(-wallDist - 0.15, 0, boardSpan + 0.9, false);
-    addFence(wallDist + 0.15, 0, boardSpan + 0.9, false);
-
-    // Flowering bushes & marigold beds around perimeter
-    const addBush = (bx: number, bz: number, s = 1, fIdx = 0) => {
+    const addBush = (edge: WallEdge, bx: number, bz: number, s = 1, fIdx = 0) => {
       const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42 * s, 0), bushMat);
       b.position.set(bx, 0.14 * s, bz);
       b.scale.set(1.2, 0.75, 1.1);
       b.castShadow = true;
-      group.add(b);
+      edges[edge].add(b);
       for (let k = 0; k < 3; k++) {
         const fl = new THREE.Mesh(
-          new THREE.IcosahedronGeometry(0.09 * s, 0),
+          new THREE.IcosahedronGeometry(0.085 * s, 0),
           new THREE.MeshStandardMaterial({
             color: flowerColors[(fIdx + k) % flowerColors.length],
             emissive: flowerColors[(fIdx + k) % flowerColors.length],
-            emissiveIntensity: 0.22,
+            emissiveIntensity: 0.24,
             flatShading: true,
           })
         );
         const a = (k / 3) * Math.PI * 2 + fIdx;
         fl.position.set(bx + Math.cos(a) * 0.22 * s, 0.32 * s, bz + Math.sin(a) * 0.2 * s);
-        group.add(fl);
+        edges[edge].add(fl);
       }
     };
-    [-2.5, -1.3, 0, 1.3, 2.5].forEach((bx, i) => addBush(bx, -wallDist - 0.65, 1.05, i));
-    [-2.1, -0.7, 0.7, 2.1].forEach((bz, i) => {
-      addBush(-wallDist - 0.65, bz, 0.95, i + 2);
-      addBush(wallDist + 0.65, bz, 0.95, i + 4);
+    [-2.4, 0, 2.4].forEach((bx, i) => addBush('N', bx, -wallDist - 0.65, 1.05, i));
+    [-1.6, 1.6].forEach((bx, i) => addBush('S', bx, wallDist + 0.65, 0.92, i + 2));
+    [-1.7, 1.7].forEach((bz, i) => {
+      addBush('W', -wallDist - 0.68, bz, 0.98, i + 1);
+      addBush('E', wallDist + 0.68, bz, 0.98, i + 3);
     });
 
-    // Small leafy courtyard trees framing the outer horizon
-    addLowPolyTree(group, animItems, -4.6, -4.4, 1.2, 0.2);
-    addLowPolyTree(group, animItems, -1.8, -5.2, 1.0, 1.5);
-    addLowPolyTree(group, animItems, 1.8, -5.1, 1.05, 2.6);
-    addLowPolyTree(group, animItems, 4.7, -4.2, 1.25, 3.8);
-    addLowPolyTree(group, animItems, -5.2, -1.2, 0.95, 4.5);
-    addLowPolyTree(group, animItems, 5.2, -1.4, 0.95, 5.2);
+    // Trees spread naturally around all 4 quadrants
+    addLowPolyTree(edges.N, animItems, -4.6, -4.4, 1.18, 0.2);
+    addLowPolyTree(edges.N, animItems, 4.7, -4.2, 1.22, 1.8);
+    addLowPolyTree(edges.W, animItems, -5.2, 0.9, 0.98, 2.9);
+    addLowPolyTree(edges.E, animItems, 5.2, 0.5, 1.02, 4.1);
+    addLowPolyTree(edges.S, animItems, -4.2, 4.6, 0.92, 5.0);
   } else if (level === 3) {
-    // ── 3. YASHODA'S WATCH (Kitchen) — Mud chulha stove w/ ember fire, stacked pots & spice shelves ──
-    addParapet(group, wallDist, boardSpan, stoneMat(0x8c4f33), stoneMat(0xb8764c), 0.7, 0.95);
-    addSpiceShelf(group, -2.05, -wallDist - 0.35, 0);
-    addSpiceShelf(group, 2.05, -wallDist - 0.35, 0);
+    // ── 3. YASHODA'S WATCH (Kitchen) — Side alley walls with chulha stove on West, spice shelves on East & North ──
+    buildVariedPerimeterWalls('sideAlleys', edges, wallDist, boardSpan, 0x8c4f33, 0xb8764c, stoneBump, 0.84, 0.06);
+    addSpiceShelf(edges.N, 1.9, -wallDist - 0.45, 0);
+    addSpiceShelf(edges.E, wallDist + 0.45, 0.0, -Math.PI / 2);
 
-    // Traditional low-poly mud stove (chulha) glowing in rear-center alcove
+    // Traditional glowing mud stove (chulha) nestled on the West kitchen wall
     const chulha = new THREE.Group();
-    chulha.position.set(0, 0.02, -wallDist - 0.55);
+    chulha.position.set(-wallDist - 0.6, 0.02, -0.4);
+    chulha.rotation.y = Math.PI / 2;
     const mudMat = new THREE.MeshStandardMaterial({ color: 0x9c5a3c, roughness: 0.92, flatShading: true });
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.65, 0.85), mudMat);
     body.position.y = 0.325;
@@ -771,157 +943,100 @@ export function buildThemeEnvironment(
     archFire.position.set(0, 0.18, 0.42);
     const emberHalo = makeSprite(glowTex, 0xff7722, 2.2, 0.82);
     emberHalo.position.set(0, 0.25, 0.52);
-    const fireLight = new THREE.PointLight(0xff7722, 6.5, 9.5, 1.5);
+    const fireLight = new THREE.PointLight(0xff7722, 6.2, 9.5, 1.5);
     fireLight.position.set(0, 0.55, 0.75);
-    // Copper handi simmering atop the chulha
     const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.28, metalness: 0.82, flatShading: true });
     const topPot = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), copperMat);
     topPot.scale.set(1.1, 0.78, 1.1);
     topPot.position.set(0, 0.86, 0);
-    topPot.castShadow = true;
     chulha.add(body, archFire, emberHalo, fireLight, topPot);
-    group.add(chulha);
+    edges.W.add(chulha);
     animItems.push({ kind: 'halo', obj: emberHalo, baseVal: 2.2, phase: 0.3, speed: 7.5, amp: 0.32 });
-    animItems.push({ kind: 'emberLight', obj: fireLight, baseVal: 6.5, phase: 0.3, speed: 7.2, amp: 1.4 });
+    animItems.push({ kind: 'emberLight', obj: fireLight, baseVal: 6.2, phase: 0.3, speed: 7.2, amp: 1.4 });
 
-    // Stacked brass & copper pots flanking the sides
+    // Stacked brass & copper pots distributed across all 4 corners
     [
-      [-wallDist - 0.5, -1.6],
-      [-wallDist - 0.5, 1.5],
-      [wallDist + 0.5, -1.4],
-      [wallDist + 0.5, 1.6],
-    ].forEach(([px, pz], i) => {
+      { edge: 'N' as WallEdge, x: -2.2, z: -wallDist - 0.52 },
+      { edge: 'S' as WallEdge, x: 2.2, z: wallDist + 0.5 },
+      { edge: 'W' as WallEdge, x: -wallDist - 0.55, z: 2.0 },
+      { edge: 'E' as WallEdge, x: wallDist + 0.55, z: -2.1 },
+    ].forEach(({ edge, x, z }, i) => {
       const pot = createClayWaterPotProp();
-      pot.position.set(px, -0.55, pz);
-      pot.scale.setScalar(1.25 + (i % 2) * 0.2);
-      group.add(pot);
+      pot.position.set(x, -0.52, z);
+      pot.scale.setScalar(1.22 + (i % 2) * 0.16);
+      edges[edge].add(pot);
     });
-    [-1.4, -0.45, 0.45, 1.4].forEach((dx, i) => addDiya(group, animItems, glowTex, dx, 1.04, -wallDist, i));
+    addDiya(edges.W, animItems, glowTex, -wallDist, 1.0, -1.6, 0);
+    addDiya(edges.E, animItems, glowTex, wallDist, 1.0, 1.6, 1.5);
+    addDiya(edges.N, animItems, glowTex, -1.5, 0.42, -wallDist, 2.8);
+    addDiya(edges.S, animItems, glowTex, 1.5, 0.42, wallDist, 4.0);
   } else if (level === 4) {
-    // ── 4. COURTYARD ARCH — Classic Vrindavan sandstone parapet, grand archway & diyas ──
-    const wallStoneMat = stoneMat(0x8f5b38, 0.86, 0.05);
-    const wallCapMat = stoneMat(0xb67b4d, 0.74, 0.08);
+    // ── 4. COURTYARD ARCH — Arched border on ALL 4 edges with grand central gateway & diyas everywhere ──
+    const wallStoneMat = new THREE.MeshStandardMaterial({ color: 0x8f5b38, roughness: 0.86, bumpMap: stoneBump, bumpScale: 0.03, flatShading: true });
+    const wallCapMat = new THREE.MeshStandardMaterial({ color: 0xb67b4d, roughness: 0.72, bumpMap: stoneBump, bumpScale: 0.025, flatShading: true });
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.32, metalness: 0.75, flatShading: true });
-    addParapet(group, wallDist, boardSpan, wallStoneMat, wallCapMat, 0.62, 0.72);
-    for (let i = -2; i <= 2; i++) {
-      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.22), wallCapMat);
-      merlon.position.set(i * 1.18, 0.88, -wallDist);
-      merlon.castShadow = true;
-      group.add(merlon);
-    }
+    buildVariedPerimeterWalls('archBorder', edges, wallDist, boardSpan, 0x8f5b38, 0xb67b4d, stoneBump, 0.86, 0.05);
+
+    // Grand archway crowning the North opening
     const arch = new THREE.Group();
     arch.position.set(0, 0.02, -wallDist - 0.08);
-    [-2.15, 2.15].forEach((ax) => {
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.3, 0.58), wallCapMat);
-      base.position.set(ax, 0.15, 0);
+    [-1.12, 1.12].forEach((ax) => {
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 2.55, 8), wallStoneMat);
-      shaft.position.set(ax, 1.56, 0);
+      shaft.position.set(ax, 1.28, 0);
       shaft.castShadow = true;
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.2, 0.54), brassMat);
-      cap.position.set(ax, 2.9, 0);
-      arch.add(base, shaft, cap);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.5), brassMat);
+      cap.position.set(ax, 2.6, 0);
+      arch.add(shaft, cap);
     });
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.34, 0.44), wallCapMat);
-    lintel.position.set(0, 3.16, 0);
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(5.26, 0.08, 0.5), brassMat);
-    trim.position.set(0, 3.37, 0);
-    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.48, 4), brassMat);
-    crest.position.set(0, 3.65, 0);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.95, 0.34, 0.44), wallCapMat);
+    lintel.position.set(0, 2.86, 0);
+    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.42, 4), brassMat);
+    crest.position.set(0, 3.24, 0);
     crest.rotation.y = Math.PI / 4;
-    arch.add(lintel, trim, crest);
-    group.add(arch);
-    [-1.4, -0.45, 0.45, 1.4].forEach((dx, i) => addDiya(group, animItems, glowTex, dx, 0.84, -wallDist, i));
-    [-1.8, 0, 1.8].forEach((dz, i) => {
-      addDiya(group, animItems, glowTex, -wallDist, 0.74, dz, i + 4);
-      addDiya(group, animItems, glowTex, wallDist, 0.74, dz, i + 8);
+    arch.add(lintel, crest);
+    edges.N.add(arch);
+
+    // Diyas spread along all 4 archway edges
+    [-2.0, 2.0].forEach((dx, i) => {
+      addDiya(edges.N, animItems, glowTex, dx, 0.78, -wallDist, i);
+      addDiya(edges.S, animItems, glowTex, dx, 0.66, wallDist, i + 4);
     });
-    [-1.2, 1.2].forEach((dx, i) => addDiya(group, animItems, glowTex, dx, 3.45, -wallDist - 0.04, i + 12));
+    [-2.0, 2.0].forEach((dz, i) => {
+      addDiya(edges.W, animItems, glowTex, -wallDist, 0.66, dz, i + 8);
+      addDiya(edges.E, animItems, glowTex, wallDist, 0.66, dz, i + 12);
+    });
   } else if (level === 5) {
-    // ── 5. TWIN LANTERNS — Symmetrical marble/sandstone pillars & dual flaming braziers ──
-    const marbleMat = stoneMat(0xd4d0de, 0.48, 0.14);
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.86, flatShading: true });
-    addParapet(group, wallDist, boardSpan, stoneMat(0x6e6a82, 0.58, 0.14), marbleMat, 0.5, 0.6);
-
-    // Symmetrical flanking grand pillars
-    [-wallDist - 0.55, wallDist + 0.55].forEach((px) => {
-      [-2.0, 0.4].forEach((pz) => {
-        const col = new THREE.Group();
-        col.position.set(px, -0.55, pz);
-        const base = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.35, 0.75), marbleMat);
-        base.position.y = 0.175;
-        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 3.2, 10), marbleMat);
-        shaft.position.y = 1.95;
-        shaft.castShadow = true;
-        const band = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.045, 6, 12), goldMat);
-        band.rotation.x = Math.PI / 2;
-        band.position.y = 2.6;
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.24, 0.72), goldMat);
-        cap.position.y = 3.65;
-        col.add(base, shaft, band, cap);
-        group.add(col);
-      });
-    });
-
-    // Twin flaming grand braziers casting balanced warm shadows
-    addBrazier(group, animItems, glowTex, -2.0, 0.02, -wallDist - 0.55, 1.15, 0xff9f1c, true, 0);
-    addBrazier(group, animItems, glowTex, 2.0, 0.02, -wallDist - 0.55, 1.15, 0xff9f1c, true, 1.8);
-    // Twin overhead hanging lanterns behind center
-    [-1.2, 1.2].forEach((lx, i) => {
-      const l = createLanternPillar(2.9, false);
-      l.position.set(lx, -0.52, -wallDist - 0.5);
-      group.add(l);
-      const h = makeSprite(glowTex, 0xffcf70, 2.6, 0.8);
-      h.position.set(lx, 2.25, -wallDist - 0.5);
-      group.add(h);
-      animItems.push({ kind: 'halo', obj: h, baseVal: 2.6, phase: i * 1.6, speed: 5.5, amp: 0.28 });
+    // ── 5. TWIN LANTERNS — Recessed pavilion wall + freestanding marble pillars & balanced braziers on all sides ──
+    buildVariedPerimeterWalls('recessedPillars', edges, wallDist, boardSpan, 0x7b7690, 0xd4d0de, stoneBump, 0.54, 0.16);
+    addBrazier(edges.N, animItems, glowTex, -2.0, 0.02, -wallDist - 0.1, 1.12, 0xff9f1c, true, 0);
+    addBrazier(edges.N, animItems, glowTex, 2.0, 0.02, -wallDist - 0.1, 1.12, 0xff9f1c, true, 1.8);
+    addBrazier(edges.S, animItems, glowTex, 0, 0.02, wallDist + 0.55, 0.92, 0xffb347, false, 3.1);
+    [-1.6, 1.6].forEach((lx, i) => {
+      const l = createLanternPillar(2.6, false);
+      l.position.set(i === 0 ? -wallDist - 0.65 : wallDist + 0.65, -0.52, 0);
+      edges[i === 0 ? 'W' : 'E'].add(l);
+      const h = makeSprite(glowTex, 0xffcf70, 2.2, 0.72);
+      h.position.set(i === 0 ? -wallDist - 0.65 : wallDist + 0.65, 2.15, 0);
+      edges[i === 0 ? 'W' : 'E'].add(h);
+      animItems.push({ kind: 'halo', obj: h, baseVal: 2.2, phase: i * 1.6, speed: 5.5, amp: 0.24 });
     });
   } else if (level === 6) {
-    // ── 6. SPICE PANTRY — Dark wood racks packed w/ colorful spice jars, chili bundles & burlap sacks ──
-    const woodWall = new THREE.MeshStandardMaterial({ color: 0x452614, roughness: 0.9, flatShading: true });
-    const woodTrim = new THREE.MeshStandardMaterial({ color: 0x6e4023, roughness: 0.82, flatShading: true });
-    addParapet(group, wallDist, boardSpan, woodWall, woodTrim, 0.52, 0.85);
+    // ── 6. SPICE PANTRY — Side alley pantry walls w/ spice shelves on West/East/North & burlap sacks on South corners ──
+    buildVariedPerimeterWalls('sideAlleys', edges, wallDist, boardSpan, 0x452614, 0x6e4023, stoneBump, 0.88, 0.04);
+    addSpiceShelf(edges.N, 0, -wallDist - 0.35, 0);
+    addSpiceShelf(edges.W, -wallDist - 0.4, -0.9, Math.PI / 2);
+    addSpiceShelf(edges.E, wallDist + 0.4, 0.9, -Math.PI / 2);
 
-    addSpiceShelf(group, -2.2, -wallDist - 0.3, 0);
-    addSpiceShelf(group, 0, -wallDist - 0.3, 0);
-    addSpiceShelf(group, 2.2, -wallDist - 0.3, 0);
-    addSpiceShelf(group, -wallDist - 0.35, -1.2, Math.PI / 2);
-    addSpiceShelf(group, wallDist + 0.35, -1.2, -Math.PI / 2);
-
-    // Burlap grain sacks stacked in corners
-    addGrainSack(group, -wallDist - 0.55, -0.52, 1.8, 1.15, 0xc29558);
-    addGrainSack(group, -wallDist - 0.5, -0.52, 2.4, 0.95, 0xa87c45);
-    addGrainSack(group, wallDist + 0.55, -0.52, 1.8, 1.15, 0xc29558);
-    addGrainSack(group, wallDist + 0.5, -0.52, 2.4, 0.95, 0x9c6e3d);
-
-    // Hanging red chili & garlic bundles on rear beam
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(boardSpan + 1.4, 0.18, 0.22), woodTrim);
-    beam.position.set(0, 2.8, -wallDist);
-    group.add(beam);
-    [-1.4, 0, 1.4].forEach((cx, i) => {
-      const bundle = new THREE.Group();
-      bundle.position.set(cx, 2.7, -wallDist + 0.18);
-      for (let k = 0; k < 5; k++) {
-        const isGarlic = i === 1;
-        const item = new THREE.Mesh(
-          isGarlic ? new THREE.SphereGeometry(0.08, 6, 6) : new THREE.ConeGeometry(0.055, 0.28, 5),
-          new THREE.MeshStandardMaterial({
-            color: isGarlic ? 0xfff5e4 : 0xdc2626,
-            roughness: 0.58,
-            flatShading: true,
-          })
-        );
-        if (!isGarlic) item.rotation.x = Math.PI;
-        item.position.set((k - 2) * 0.08, -0.18 - (k % 2) * 0.12, (k % 2) * 0.04);
-        bundle.add(item);
-      }
-      group.add(bundle);
-      animItems.push({ kind: 'sway', obj: bundle, baseVal: 0, phase: i * 1.3, speed: 2.1, amp: 0.05 });
-    });
-    [-2.0, 2.0].forEach((dx, i) => addDiya(group, animItems, glowTex, dx, 0.95, -wallDist, i));
+    addGrainSack(edges.S, -2.5, -0.52, wallDist + 0.45, 1.1, 0xc29558);
+    addGrainSack(edges.S, 2.5, -0.52, wallDist + 0.45, 1.05, 0xa87c45);
+    addGrainSack(edges.N, -2.4, -0.52, -wallDist - 0.4, 0.95, 0x9c6e3d);
+    addGrainSack(edges.E, wallDist + 0.52, -0.52, -1.7, 1.05, 0xc29558);
+    [-1.8, 1.8].forEach((dx, i) => addDiya(edges.N, animItems, glowTex, dx, 0.42, -wallDist, i));
+    addDiya(edges.W, animItems, glowTex, -wallDist, 1.02, 1.5, 2.4);
+    addDiya(edges.E, animItems, glowTex, wallDist, 1.02, -1.5, 3.6);
   } else if (level === 7) {
-    // ── 7. PILLAR CROSSING — Dark carved stone pillars w/ glowing brass rings & violet-indigo mist ──
-    const darkStone = stoneMat(0x4a4063, 0.72, 0.14);
-    const capStone = stoneMat(0x6d618a, 0.6, 0.18);
+    // ── 7. PILLAR CROSSING — Recessed north wall + glowing ringed pillars encircling all 4 edges ──
+    buildVariedPerimeterWalls('recessedPillars', edges, wallDist, boardSpan, 0x4a4063, 0x6d618a, stoneBump, 0.68, 0.14);
     const ringMat = new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
       emissive: 0xf59e0b,
@@ -929,69 +1044,29 @@ export function buildThemeEnvironment(
       roughness: 0.28,
       metalness: 0.85,
     });
-    addParapet(group, wallDist, boardSpan, darkStone, capStone, 0.65, 0.85);
-
-    const pillarCoords = [
-      [-wallDist - 0.6, -2.5],
-      [-1.8, -wallDist - 0.65],
-      [0, -wallDist - 0.65],
-      [1.8, -wallDist - 0.65],
-      [wallDist + 0.6, -2.5],
-      [-wallDist - 0.6, 0.6],
-      [wallDist + 0.6, 0.6],
-    ];
-    pillarCoords.forEach(([px, pz], i) => {
-      const p = new THREE.Group();
-      p.position.set(px, -0.55, pz);
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 3.2 + (i % 2) * 0.5, 8), darkStone);
-      shaft.position.y = 1.6 + (i % 2) * 0.25;
-      shaft.castShadow = true;
-      const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.045, 6, 12), ringMat);
-      ringA.rotation.x = Math.PI / 2;
-      ringA.position.y = 1.4;
-      const ringB = ringA.clone();
-      ringB.position.y = 2.55;
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.24, 0.76), capStone);
-      cap.position.y = 3.25 + (i % 2) * 0.5;
-      p.add(shaft, ringA, ringB, cap);
-      group.add(p);
+    (['N', 'S', 'E', 'W'] as WallEdge[]).forEach((edge) => {
+      const sign = edge === 'N' || edge === 'W' ? -1 : 1;
+      const isNS = edge === 'N' || edge === 'S';
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.042, 6, 12), ringMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(isNS ? 0.78 : sign * (wallDist + 0.28), 1.15, isNS ? sign * (wallDist + 0.28) : -0.78);
+      edges[edge].add(ring);
     });
-    [-1.2, 1.2].forEach((dx, i) => addDiya(group, animItems, glowTex, dx, 0.95, -wallDist, i, 0xc084fc));
+    [-1.5, 1.5].forEach((dx, i) => addDiya(edges.N, animItems, glowTex, dx, 0.92, -wallDist - 0.55, i, 0xc084fc));
+    addDiya(edges.S, animItems, glowTex, 0, 1.72, wallDist + 0.28, 2.2, 0xc084fc);
   } else if (level === 8) {
-    // ── 8. MIDNIGHT CLOISTER — Silver moonlit slate colonnade & serene cyan-blue lanterns ──
-    const slate = stoneMat(0x364761, 0.5, 0.22);
-    const silver = stoneMat(0x7c93b5, 0.38, 0.45);
-    addParapet(group, wallDist, boardSpan, slate, silver, 0.55, 0.68);
-
-    // Repeating arched colonnade along the rear wall
-    for (let i = -2; i <= 2; i++) {
-      const ax = i * 1.45;
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 2.85, 8), silver);
-      col.position.set(ax, 1.42, -wallDist - 0.35);
-      col.castShadow = true;
-      group.add(col);
-      if (i < 2) {
-        const archTop = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.12, 6, 14, Math.PI), silver);
-        archTop.position.set(ax + 0.72, 2.78, -wallDist - 0.35);
-        group.add(archTop);
-      }
-    }
-    [-2.4, 2.4].forEach((bx, i) => addBrazier(group, animItems, glowTex, bx, 0.02, -wallDist - 0.55, 1.0, 0x38bdf8, true, i * 1.4));
-    [-1.45, 0, 1.45].forEach((dx, i) => addDiya(group, animItems, glowTex, dx, 0.78, -wallDist, i, 0x7dd3fc));
+    // ── 8. MIDNIGHT CLOISTER — Arched moonlit slate openings on all 4 edges & cool cyan braziers ──
+    buildVariedPerimeterWalls('archBorder', edges, wallDist, boardSpan, 0x364761, 0x7c93b5, stoneBump, 0.48, 0.24);
+    addBrazier(edges.W, animItems, glowTex, -wallDist - 0.55, 0.02, -1.8, 0.95, 0x38bdf8, true, 0);
+    addBrazier(edges.E, animItems, glowTex, wallDist + 0.55, 0.02, 1.8, 0.95, 0x38bdf8, true, 1.6);
+    addDiya(edges.N, animItems, glowTex, 0, 0.78, -wallDist - 0.35, 0.8, 0x7dd3fc);
+    addDiya(edges.S, animItems, glowTex, -1.9, 0.66, wallDist, 2.0, 0x7dd3fc);
+    addDiya(edges.S, animItems, glowTex, 1.9, 0.66, wallDist, 3.1, 0x7dd3fc);
   } else if (level === 9) {
-    // ── 9. ROYAL STORE — Burgundy/ivory marble treasury, gilded columns, kalash urns & chests ──
-    const royalBurg = stoneMat(0x5c1830, 0.42, 0.22);
+    // ── 9. ROYAL STORE — Recessed treasury wall + gilded freestanding pillars & velvet chests on all 4 edges ──
+    buildVariedPerimeterWalls('recessedPillars', edges, wallDist, boardSpan, 0x5c1830, 0xfbbf24, stoneBump, 0.42, 0.28);
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.22, metalness: 0.9, flatShading: true });
-    addParapet(group, wallDist, boardSpan, royalBurg, goldMat, 0.58, 0.78);
-
-    // Gilded treasury columns & velvet chests around outer edge
-    [-2.5, 0, 2.5].forEach((px) => {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 3.0, 8), goldMat);
-      col.position.set(px, 1.5, -wallDist - 0.45);
-      col.castShadow = true;
-      group.add(col);
-    });
-    const addChest = (cx: number, cz: number, rotY = 0) => {
+    const addChest = (edge: WallEdge, cx: number, cz: number, rotY = 0) => {
       const c = new THREE.Group();
       c.position.set(cx, 0.02, cz);
       c.rotation.y = rotY;
@@ -1003,60 +1078,53 @@ export function buildThemeEnvironment(
       box.castShadow = true;
       const band = new THREE.Mesh(new THREE.BoxGeometry(0.99, 0.1, 0.62), goldMat);
       band.position.y = 0.48;
-      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.08), goldMat);
-      lock.position.set(0, 0.4, 0.3);
-      c.add(box, band, lock);
-      group.add(c);
+      c.add(box, band);
+      edges[edge].add(c);
     };
-    addChest(-1.25, -wallDist - 0.5, 0);
-    addChest(1.25, -wallDist - 0.5, 0);
-    addBrazier(group, animItems, glowTex, -wallDist - 0.55, 0.02, -0.6, 1.05, 0xfbbf24, true, 0.5);
-    addBrazier(group, animItems, glowTex, wallDist + 0.55, 0.02, -0.6, 1.05, 0xfbbf24, true, 2.0);
-    [-1.6, -0.5, 0.5, 1.6].forEach((dx, i) => addDiya(group, animItems, glowTex, dx, 0.9, -wallDist, i));
+    addChest('N', -1.5, -wallDist - 0.1, 0);
+    addChest('E', wallDist + 0.85, -1.2, -Math.PI / 2);
+    addChest('W', -wallDist - 0.85, 1.2, Math.PI / 2);
+    addBrazier(edges.N, animItems, glowTex, 1.8, 0.02, -wallDist - 0.05, 1.0, 0xfbbf24, true, 0.5);
+    addBrazier(edges.S, animItems, glowTex, -1.8, 0.02, wallDist + 0.6, 0.95, 0xfbbf24, false, 2.0);
   } else {
-    // ── 10. GRAND DARBAR MAZE — Obsidian/gold palace hall, royal canopy arch, crimson drapes & braziers ──
-    const obsidian = stoneMat(0x20152b, 0.32, 0.36);
+    // ── 10. GRAND DARBAR MAZE — Full arched gold-trimmed hall with grand North canopy & corner braziers on all 4 sides ──
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xfcd34d, roughness: 0.2, metalness: 0.92, emissive: 0xb45309, emissiveIntensity: 0.22, flatShading: true });
     const crimson = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.68, flatShading: true });
-    addParapet(group, wallDist, boardSpan, obsidian, goldMat, 0.68, 0.9);
+    buildVariedPerimeterWalls('archBorder', edges, wallDist, boardSpan, 0x20152b, 0xfcd34d, stoneBump, 0.34, 0.36);
 
-    // Towering royal scalloped arch canopy framing the finale butter pot
     const canopy = new THREE.Group();
-    canopy.position.set(0, 0.02, -wallDist - 0.28);
-    [-2.75, -1.45, 1.45, 2.75].forEach((ax) => {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 3.8, 8), obsidian);
-      col.position.set(ax, 1.9, 0);
+    canopy.position.set(0, 0.02, -wallDist - 0.25);
+    [-2.1, 2.1].forEach((ax) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 3.6, 8), goldMat);
+      col.position.set(ax, 1.8, 0);
       col.castShadow = true;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.055, 6, 12), goldMat);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(ax, 2.8, 0);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.24, 0.66), goldMat);
-      cap.position.set(ax, 3.85, 0);
-      canopy.add(col, ring, cap);
+      canopy.add(col);
     });
-    const header = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.42, 0.56), goldMat);
-    header.position.set(0, 4.15, 0);
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.95, 4), goldMat);
-    spire.position.set(0, 4.82, 0);
+    const header = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.38, 0.52), goldMat);
+    header.position.set(0, 3.85, 0);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.8, 4), goldMat);
+    spire.position.set(0, 4.4, 0);
     spire.rotation.y = Math.PI / 4;
-    // Royal crimson draped banners
-    [-2.1, 0, 2.1].forEach((bx) => {
-      const drape = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.45, 0.08), crimson);
-      drape.position.set(bx, 3.2, 0.28);
+    [-1.4, 0, 1.4].forEach((bx) => {
+      const drape = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.15, 0.08), crimson);
+      drape.position.set(bx, 3.12, 0.26);
       canopy.add(drape);
     });
     canopy.add(header, spire);
-    group.add(canopy);
+    edges.N.add(canopy);
 
-    // 4 Grand Royal Fire Braziers lighting the darbar corners
-    addBrazier(group, animItems, glowTex, -wallDist - 0.6, 0.02, -2.0, 1.25, 0xff8c1a, true, 0);
-    addBrazier(group, animItems, glowTex, wallDist + 0.6, 0.02, -2.0, 1.25, 0xff8c1a, true, 1.2);
-    addBrazier(group, animItems, glowTex, -wallDist - 0.6, 0.02, 1.8, 1.05, 0xffa726, false, 2.4);
-    addBrazier(group, animItems, glowTex, wallDist + 0.6, 0.02, 1.8, 1.05, 0xffa726, false, 3.6);
-    [-1.8, -0.6, 0.6, 1.8].forEach((dx, i) => addDiya(group, animItems, glowTex, dx, 1.0, -wallDist, i));
+    addBrazier(edges.W, animItems, glowTex, -wallDist - 0.6, 0.02, -1.8, 1.15, 0xff8c1a, true, 0);
+    addBrazier(edges.E, animItems, glowTex, wallDist + 0.6, 0.02, -1.8, 1.15, 0xff8c1a, true, 1.2);
+    addBrazier(edges.S, animItems, glowTex, -2.1, 0.02, wallDist + 0.55, 0.95, 0xffa726, false, 2.4);
+    addBrazier(edges.S, animItems, glowTex, 2.1, 0.02, wallDist + 0.55, 0.95, 0xffa726, false, 3.6);
   }
 
-  return { group, animItems };
+  // Register unique material refs per edge for smooth camera-aware fading
+  fadeEntries.forEach((entry) => {
+    collectFadeMaterials(edges[entry.edge], entry);
+  });
+
+  return { group, animItems, fadeEntries };
 }
 
 // ── Playable Tile Obstacles Matched to Each Room's Theme ──────────────────────

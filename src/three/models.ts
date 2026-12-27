@@ -3,11 +3,11 @@
 // props use procedural CanvasTexture terracotta/sandstone/wood bump & roughness maps.
 
 import * as THREE from 'three';
-import { createArticulatedCharacter } from './humanCharacter';
+import { createArticulatedCharacter, createBalKrishnaRig } from './humanCharacter';
 import { getSurfaceTextures } from './pbrMaterials';
 
 export function createKrishnaModel(): THREE.Group {
-  const rig = createArticulatedCharacter('krishna', { scale: 0.72, faceNegZ: true });
+  const rig = createBalKrishnaRig({ scale: 0.92, faceNegZ: true });
   rig.root.userData.rig = rig;
   return rig.root;
 }
@@ -18,7 +18,7 @@ export function createGuardModel(role: 'yashoda' | 'gopi'): {
   lanternGlow: THREE.MeshStandardMaterial;
 } {
   const rig = createArticulatedCharacter(role, {
-    scale: 0.72,
+    scale: 0.84,
     faceNegZ: true,
     withLantern: true,
   });

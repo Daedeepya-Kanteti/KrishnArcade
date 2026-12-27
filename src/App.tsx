@@ -27,6 +27,7 @@ import { DahiHandi } from './games/DahiHandi';
 import { GokulDash } from './games/GokulDash';
 import { MatkaSmash } from './games/MatkaSmash';
 import {
+  clearActivePlayer,
   clearPlayerFromLeaderboard,
   LeaderboardGameId,
   LeaderboardStore,
@@ -40,7 +41,14 @@ import {
   setMutedState,
   stopAmbientMusic,
 } from './utils/sound';
-import { ArcadeStats, loadStats, resetStats, saveStats } from './utils/storage';
+import {
+  ArcadeStats,
+  GUEST_PLAYER_ID,
+  loadStats,
+  rememberPlayerProfile,
+  resetStats,
+  saveStats,
+} from './utils/storage';
 
 type View = 'hub' | 'makhan' | 'kaliya' | 'dahi' | 'gokul' | 'matka';
 
@@ -49,11 +57,16 @@ export default function App() {
   // Start paused/muted until the user explicitly clicks the header Music/Mute button
   const [muted, setMuted] = useState<boolean>(true);
   const [playerName, setPlayerName] = useState<string | null>(() => loadActivePlayer());
+  const [isGuest, setIsGuest] = useState<boolean>(false);
+  const [enteredAsGuest, setEnteredAsGuest] = useState<boolean>(false);
   const [showSwitchModal, setShowSwitchModal] = useState(false);
   const [stats, setStats] = useState<ArcadeStats>(() => loadStats(loadActivePlayer()));
   const [leaderboard, setLeaderboard] = useState<LeaderboardStore>(() => loadLeaderboard());
   const [leaderboardTab, setLeaderboardTab] = useState<LeaderboardGameId | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+
+  const activeStorageKey = isGuest ? GUEST_PLAYER_ID : playerName;
+  const displayName = isGuest ? 'Guest' : playerName || 'Guest';
 
   // Ensure synth starts muted on initial mount and cleans up on unmount
   useEffect(() => {
@@ -62,6 +75,13 @@ export default function App() {
       stopAmbientMusic();
     };
   }, []);
+
+  // Ensure returning active player's display name is remembered for quick switching
+  useEffect(() => {
+    if (playerName && !isGuest) {
+      rememberPlayerProfile(playerName);
+    }
+  }, [playerName, isGuest]);
 
   const toggleMute = useCallback(() => {
     setMuted((prev) => {
@@ -74,8 +94,31 @@ export default function App() {
 
   const handleConfirmPlayerName = useCallback((rawName: string) => {
     const clean = saveActivePlayer(rawName);
+    rememberPlayerProfile(clean);
+    setIsGuest(false);
+    setEnteredAsGuest(false);
     setPlayerName(clean);
     setStats(loadStats(clean));
+    setShowSwitchModal(false);
+    setConfirmReset(false);
+  }, []);
+
+  const handlePlayAsGuest = useCallback(() => {
+    clearActivePlayer();
+    setPlayerName(null);
+    setIsGuest(true);
+    setEnteredAsGuest(true);
+    setStats(loadStats(GUEST_PLAYER_ID));
+    setShowSwitchModal(false);
+    setConfirmReset(false);
+  }, []);
+
+  const handleSignOut = useCallback(() => {
+    clearActivePlayer();
+    setPlayerName(null);
+    setIsGuest(true);
+    setEnteredAsGuest(true);
+    setStats(loadStats(GUEST_PLAYER_ID));
     setShowSwitchModal(false);
     setConfirmReset(false);
   }, []);
@@ -89,8 +132,8 @@ export default function App() {
     ) => {
       setStats((prev) => {
         const next = updater(prev);
-        saveStats(next, playerName);
-        if (playerName) {
+        saveStats(next, activeStorageKey);
+        if (!isGuest && playerName) {
           const totalCleared =
             next.makhanLevelsCleared +
             next.kaliyaLevelsCleared +
@@ -110,7 +153,7 @@ export default function App() {
         return next;
       });
     },
-    [playerName]
+    [activeStorageKey, isGuest, playerName]
   );
 
   const handleMakhanProgress = useCallback(
@@ -201,8 +244,8 @@ export default function App() {
 
   const handleResetAllScores = () => {
     playButtonTap();
-    setStats(resetStats(playerName));
-    if (playerName) {
+    setStats(resetStats(activeStorageKey));
+    if (!isGuest && playerName) {
       setLeaderboard(clearPlayerFromLeaderboard(playerName));
     }
     setConfirmReset(false);
@@ -219,15 +262,20 @@ export default function App() {
     setLeaderboardTab(tab);
   }, []);
 
+  const showWelcomeGate = !playerName && !enteredAsGuest;
+
   return (
     <>
       {/* Persistent root-level audio-only YouTube background music player */}
       <BackgroundMusic playing={!muted} />
 
-      {!playerName ? (
+      {showWelcomeGate ? (
         <div className="relative min-h-screen w-full overflow-hidden bg-[#07091e] text-cream">
           <NightSkyCanvas />
-          <PlayerNameModal onConfirm={handleConfirmPlayerName} />
+          <PlayerNameModal
+            onConfirm={handleConfirmPlayerName}
+            onPlayAsGuest={handlePlayAsGuest}
+          />
         </div>
       ) : (
         <div className="courtyard-bg relative min-h-screen w-full text-cream">
@@ -274,11 +322,11 @@ export default function App() {
                 <span className="hidden sm:inline">Leaderboard</span>
               </button>
 
-              {/* Active Player Badge + Switch Player */}
+              {/* Active Player Badge + Sign In / Switch Player */}
               <div className="surface-panel inline-flex items-center gap-2 rounded-lg border border-teal-300/30 pl-3 pr-1.5 py-1 text-xs sm:text-sm min-h-[38px]">
                 <User className="h-3.5 w-3.5 text-teal-300 shrink-0" aria-hidden="true" />
                 <span className="font-semibold text-teal-100 max-w-[110px] truncate">
-                  {playerName}
+                  {displayName}
                 </span>
                 <button
                   type="button"
@@ -286,11 +334,11 @@ export default function App() {
                     playButtonTap();
                     setShowSwitchModal(true);
                   }}
-                  title="Switch Player"
+                  title={isGuest ? 'Sign In' : 'Switch Player'}
                   className="arcade-btn inline-flex items-center gap-1 rounded-md border border-teal-300/30 bg-teal-500/15 hover:bg-teal-500/25 px-2 py-1 text-[11px] font-semibold text-teal-100 whitespace-nowrap"
                 >
                   <UserRoundPen className="h-3 w-3" aria-hidden="true" />
-                  <span className="hidden sm:inline">Switch Player</span>
+                  <span className="hidden sm:inline">{isGuest ? 'Sign In' : 'Switch'}</span>
                 </button>
               </div>
 
@@ -430,13 +478,13 @@ export default function App() {
                 </div>
                 <div className="p-5 sm:p-6 flex flex-col flex-1">
                   <div className="text-xs font-medium text-orange-200/90 mb-1.5">
-                    3D Timing Stacker · 10 Levels
+                    3D Pyramid Builder · 10 Levels
                   </div>
                   <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
-                    Dahi Handi
+                    Dahi Handi 3D
                   </h2>
                   <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
-                    Stack sliding 3D Govinda tiers to smash the swinging clay Handi pot in confetti.
+                    Pick the right Govinda human pyramid formation so Baby Krishna can climb up and smash the hanging Handi pot.
                   </p>
                   <div className="mt-5 pt-4 border-t border-orange-400/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
@@ -561,7 +609,7 @@ export default function App() {
                 </button>
               ) : (
                 <div className="inline-flex items-center gap-2">
-                  <span>Clear {playerName}&apos;s scores?</span>
+                  <span>Clear {displayName}&apos;s scores?</span>
                   <button
                     type="button"
                     onClick={handleResetAllScores}
@@ -585,7 +633,7 @@ export default function App() {
 
       {view === 'makhan' && (
         <MakhanChor
-          playerName={playerName}
+          playerName={displayName}
           levelsCleared={stats.makhanLevelsCleared}
           muted={muted}
           onToggleMute={toggleMute}
@@ -598,7 +646,7 @@ export default function App() {
 
       {view === 'kaliya' && (
         <KaliyaDodge
-          playerName={playerName}
+          playerName={displayName}
           bestScore={stats.kaliyaBestScore}
           levelsCleared={stats.kaliyaLevelsCleared}
           muted={muted}
@@ -612,7 +660,7 @@ export default function App() {
 
       {view === 'dahi' && (
         <DahiHandi
-          playerName={playerName}
+          playerName={displayName}
           bestScore={stats.dahiBestScore}
           levelsCleared={stats.dahiLevelsCleared}
           muted={muted}
@@ -626,7 +674,7 @@ export default function App() {
 
       {view === 'gokul' && (
         <GokulDash
-          playerName={playerName}
+          playerName={displayName}
           bestScore={stats.gokulBestScore}
           levelsCleared={stats.gokulLevelsCleared}
           muted={muted}
@@ -640,7 +688,7 @@ export default function App() {
 
       {view === 'matka' && (
         <MatkaSmash
-          playerName={playerName}
+          playerName={displayName}
           bestScore={stats.matkaBestScore}
           levelsCleared={stats.matkaLevelsCleared}
           muted={muted}
@@ -654,9 +702,12 @@ export default function App() {
 
       {showSwitchModal && (
         <PlayerNameModal
-          initialName={playerName}
+          initialName={displayName}
+          isGuest={isGuest}
           canCancel
           onConfirm={handleConfirmPlayerName}
+          onPlayAsGuest={handlePlayAsGuest}
+          onSignOut={handleSignOut}
           onCancel={() => setShowSwitchModal(false)}
         />
       )}
@@ -664,7 +715,7 @@ export default function App() {
           {leaderboardTab !== null && (
             <LeaderboardModal
               store={leaderboard}
-              currentPlayer={playerName}
+              currentPlayer={isGuest ? '' : displayName}
               initialTab={leaderboardTab}
               onClose={() => setLeaderboardTab(null)}
             />

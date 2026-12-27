@@ -673,3 +673,369 @@ export function animateArticulatedCharacter(
     dt
   );
 }
+
+/**
+ * Builds an adorable small infant/toddler Bal Krishna (~0.52× adult height ≈ 0.88 units tall).
+ * Returns the exact ArticulatedCharacterRig interface so locomotion animation works everywhere.
+ */
+export function createBalKrishnaRig(options?: {
+  scale?: number;
+  faceNegZ?: boolean;
+}): ArticulatedCharacterRig {
+  const scale = options?.scale ?? 1.0;
+  const fabric = getSurfaceTextures('fabric');
+
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: 0x4b99da,
+    roughness: 0.62,
+    metalness: 0.0,
+  });
+  const blushMat = new THREE.MeshStandardMaterial({
+    color: 0xe68a98,
+    roughness: 0.78,
+    transparent: true,
+    opacity: 0.58,
+  });
+  const dhotiMat = new THREE.MeshStandardMaterial({
+    color: 0xf4be33,
+    roughness: 0.82,
+    metalness: 0.03,
+    bumpMap: fabric.bumpMap,
+    bumpScale: 0.014,
+    roughnessMap: fabric.roughnessMap,
+    side: THREE.DoubleSide,
+  });
+  const drapeMat = new THREE.MeshStandardMaterial({
+    color: 0xd96b27,
+    roughness: 0.84,
+    bumpMap: fabric.bumpMap,
+    bumpScale: 0.016,
+    side: THREE.DoubleSide,
+  });
+  const hairMat = new THREE.MeshStandardMaterial({
+    color: 0x161622,
+    roughness: 0.88,
+  });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xf0c14b,
+    roughness: 0.26,
+    metalness: 0.86,
+  });
+  const eyeMat = new THREE.MeshStandardMaterial({
+    color: 0x0e0f18,
+    roughness: 0.14,
+    metalness: 0.18,
+  });
+  const sparkleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+  const root = new THREE.Group();
+  root.scale.setScalar(scale);
+
+  // Cute compact contact shadow flush on floor
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.26, 16),
+    new THREE.MeshBasicMaterial({
+      color: 0x040308,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+    })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.012;
+  root.add(shadow);
+
+  const facing = new THREE.Group();
+  if (options?.faceNegZ) facing.rotation.y = Math.PI;
+  root.add(facing);
+
+  const bodyPivot = new THREE.Group();
+  facing.add(bodyPivot);
+
+  // --- CHUBBY LITTLE TODDLER LEGS (hip at y = 0.34, feet flush at y = 0) ---
+  const buildBabyLeg = (side: -1 | 1) => {
+    const hip = new THREE.Group();
+    hip.position.set(side * 0.105, 0.34, 0);
+
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.1, 6, 10), dhotiMat);
+    thigh.position.y = -0.075;
+    thigh.castShadow = true;
+    hip.add(thigh);
+
+    const knee = new THREE.Group();
+    knee.position.set(0, -0.15, 0);
+    hip.add(knee);
+
+    const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.09, 6, 10), skinMat);
+    calf.position.y = -0.08;
+    calf.castShadow = true;
+    knee.add(calf);
+
+    // Tiny golden anklet (payal)
+    const anklet = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.012, 6, 12), goldMat);
+    anklet.rotation.x = Math.PI / 2;
+    anklet.position.y = -0.135;
+    knee.add(anklet);
+
+    // Plump little foot seated at y = -0.19 relative to knee (= 0 world)
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.066, 10, 8), skinMat);
+    foot.scale.set(0.95, 0.56, 1.32);
+    foot.position.set(0, -0.16, 0.045);
+    foot.castShadow = true;
+    knee.add(foot);
+
+    return { hip, knee };
+  };
+
+  const leftL = buildBabyLeg(-1);
+  const rightL = buildBabyLeg(1);
+  bodyPivot.add(leftL.hip, rightL.hip);
+
+  // Cute puffed yellow silk dhoti wrap & waist belt
+  const dhotiWrap = new THREE.Mesh(new THREE.SphereGeometry(0.205, 14, 10), dhotiMat);
+  dhotiWrap.scale.set(1.06, 0.72, 0.98);
+  dhotiWrap.position.set(0, 0.34, 0);
+  dhotiWrap.castShadow = true;
+  bodyPivot.add(dhotiWrap);
+
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.022, 6, 16), goldMat);
+  belt.rotation.x = Math.PI / 2;
+  belt.position.set(0, 0.42, 0.005);
+  bodyPivot.add(belt);
+
+  // Tiny decorative waist bell charms
+  for (let b = -1; b <= 1; b++) {
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), goldMat);
+    bell.position.set(b * 0.075, 0.39, 0.188 - Math.abs(b) * 0.02);
+    bodyPivot.add(bell);
+  }
+
+  // --- PLUMP TODDLER TORSO ---
+  const torsoPivot = new THREE.Group();
+  torsoPivot.position.set(0, 0.41, 0);
+  bodyPivot.add(torsoPivot);
+
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.195, 14, 12), skinMat);
+  belly.scale.set(1.0, 0.94, 0.92);
+  belly.position.set(0, 0.1, 0.02);
+  belly.castShadow = true;
+  torsoPivot.add(belly);
+
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), skinMat);
+  chest.scale.set(1.06, 0.78, 0.86);
+  chest.position.set(0, 0.2, 0.005);
+  chest.castShadow = true;
+  torsoPivot.add(chest);
+
+  // Cute tiny butter-pot necklace / pearl haar
+  const haar = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 6, 14), goldMat);
+  haar.rotation.x = Math.PI / 2 + 0.38;
+  haar.position.set(0, 0.25, 0.06);
+  torsoPivot.add(haar);
+
+  // Tiny flowing sash drape
+  const drapePivot = new THREE.Group();
+  drapePivot.position.set(0, 0.24, 0);
+  torsoPivot.add(drapePivot);
+
+  const sash = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.048, 0.12), drapeMat);
+  sash.position.set(0, -0.02, -0.04);
+  sash.rotation.z = 0.24;
+  drapePivot.add(sash);
+
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.26, 0.028), drapeMat);
+  tail.position.set(-0.11, -0.14, -0.14);
+  tail.rotation.x = 0.22;
+  drapePivot.add(tail);
+
+  // --- CHUBBY LITTLE ARMS ---
+  const buildBabyArm = (side: -1 | 1) => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.205, 0.22, 0.01);
+
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.08, 6, 8), skinMat);
+    upper.position.y = -0.075;
+    upper.rotation.z = side * 0.24;
+    upper.castShadow = true;
+    shoulder.add(upper);
+
+    const armlet = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.011, 6, 12), goldMat);
+    armlet.rotation.x = Math.PI / 2;
+    armlet.position.set(side * 0.016, -0.04, 0);
+    shoulder.add(armlet);
+
+    const forearmPivot = new THREE.Group();
+    forearmPivot.position.set(side * 0.032, -0.14, 0.01);
+    shoulder.add(forearmPivot);
+
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.075, 6, 8), skinMat);
+    fore.position.y = -0.068;
+    fore.castShadow = true;
+    forearmPivot.add(fore);
+
+    const bangle = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.01, 6, 10), goldMat);
+    bangle.rotation.x = Math.PI / 2;
+    bangle.position.y = -0.11;
+    forearmPivot.add(bangle);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.054, 8, 8), skinMat);
+    hand.position.y = -0.145;
+    forearmPivot.add(hand);
+
+    return { shoulder, forearmPivot };
+  };
+
+  const leftA = buildBabyArm(-1);
+  const rightA = buildBabyArm(1);
+  torsoPivot.add(leftA.shoulder, rightA.shoulder);
+
+  // Cute tiny bamboo flute held playfully in right hand
+  const flute = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.012, 0.28, 6),
+    new THREE.MeshStandardMaterial({ color: 0xd09644, roughness: 0.56, metalness: 0.14 })
+  );
+  flute.position.set(0.02, -0.15, 0.065);
+  flute.rotation.z = Math.PI / 2 - 0.18;
+  rightA.forearmPivot.add(flute);
+
+  // --- OVERSIZED ADORABLE BABY HEAD (chibi/toddler ~1:2.6 ratio) ---
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.29, 0.02);
+  torsoPivot.add(headPivot);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.225, 18, 16), skinMat);
+  head.scale.set(1.04, 0.96, 1.0);
+  head.position.y = 0.19;
+  head.castShadow = true;
+  headPivot.add(head);
+
+  // Soft rosy toddler cheeks
+  [-1, 1].forEach((s) => {
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), blushMat);
+    cheek.scale.set(1.05, 0.72, 0.45);
+    cheek.position.set(s * 0.125, 0.145, 0.185);
+    headPivot.add(cheek);
+  });
+
+  // Large expressive dark infant eyes with crisp white twinkle dots
+  [-1, 1].forEach((s) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), eyeMat);
+    eye.scale.set(0.95, 1.12, 0.65);
+    eye.position.set(s * 0.078, 0.195, 0.205);
+    headPivot.add(eye);
+
+    const twinkle = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 6), sparkleMat);
+    twinkle.position.set(s * 0.068, 0.212, 0.226);
+    headPivot.add(twinkle);
+  });
+
+  // Tiny button nose & golden forehead tilak
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), skinMat);
+  nose.position.set(0, 0.165, 0.222);
+  headPivot.add(nose);
+
+  const tilak = new THREE.Mesh(
+    new THREE.ConeGeometry(0.016, 0.044, 5),
+    new THREE.MeshBasicMaterial({ color: 0xfde68a })
+  );
+  tilak.position.set(0, 0.27, 0.208);
+  tilak.rotation.x = 0.25;
+  headPivot.add(tilak);
+
+  // Cute sweet little smile (curved torus arc)
+  const smile = new THREE.Mesh(
+    new THREE.TorusGeometry(0.038, 0.008, 6, 12, Math.PI),
+    new THREE.MeshBasicMaterial({ color: 0x3a2024 })
+  );
+  smile.position.set(0, 0.125, 0.212);
+  smile.rotation.z = Math.PI;
+  headPivot.add(smile);
+
+  // Little drop of white makhan butter playfully near the corner of mouth
+  const butterDot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.016, 6, 6),
+    new THREE.MeshBasicMaterial({ color: 0xfff8dc })
+  );
+  butterDot.position.set(0.046, 0.122, 0.218);
+  headPivot.add(butterDot);
+
+  // Soft curly dark baby hair framing forehead, sides, and back + cute top tuft
+  const hairCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.236, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    hairMat
+  );
+  hairCap.position.set(0, 0.205, -0.015);
+  headPivot.add(hairCap);
+
+  const curlPositions: Array<[number, number, number, number]> = [
+    [-0.17, 0.26, 0.12, 0.068],
+    [0.17, 0.26, 0.12, 0.068],
+    [-0.12, 0.34, 0.14, 0.062],
+    [0.12, 0.34, 0.14, 0.062],
+    [0.0, 0.35, 0.16, 0.056],
+    [-0.2, 0.19, 0.05, 0.066],
+    [0.2, 0.19, 0.05, 0.066],
+    [-0.18, 0.16, -0.09, 0.072],
+    [0.18, 0.16, -0.09, 0.072],
+    [0.0, 0.18, -0.2, 0.08],
+  ];
+  curlPositions.forEach(([x, y, z, r]) => {
+    const curl = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 8), hairMat);
+    curl.position.set(x, y, z);
+    headPivot.add(curl);
+  });
+
+  // Top knot tuft tied with golden band + iconic glowing peacock feather tucked on top
+  const tuftBand = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.014, 6, 12), goldMat);
+  tuftBand.rotation.x = Math.PI / 2;
+  tuftBand.position.set(0, 0.43, 0.0);
+  headPivot.add(tuftBand);
+
+  const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.078, 10, 8), hairMat);
+  tuft.position.set(0, 0.475, 0.0);
+  headPivot.add(tuft);
+
+  const plumeMat = new THREE.MeshStandardMaterial({
+    color: 0x0d9488,
+    emissive: 0x14b8a6,
+    emissiveIntensity: 0.65,
+    roughness: 0.25,
+    metalness: 0.4,
+  });
+  const featherStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.22, 5), goldMat);
+  featherStem.position.set(0.045, 0.54, 0.02);
+  featherStem.rotation.z = -0.34;
+  headPivot.add(featherStem);
+
+  const plumeOuter = new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 1), plumeMat);
+  plumeOuter.scale.set(0.82, 1.25, 0.34);
+  plumeOuter.position.set(0.09, 0.65, 0.02);
+  plumeOuter.rotation.z = -0.34;
+  headPivot.add(plumeOuter);
+
+  const plumeEye = new THREE.Mesh(
+    new THREE.SphereGeometry(0.026, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xfde047 })
+  );
+  plumeEye.scale.set(1, 1.2, 0.5);
+  plumeEye.position.set(0.092, 0.65, 0.042);
+  headPivot.add(plumeEye);
+
+  return {
+    root,
+    bodyPivot,
+    torsoPivot,
+    headPivot,
+    leftArm: leftA.shoulder,
+    rightArm: rightA.shoulder,
+    leftForearm: leftA.forearmPivot,
+    rightForearm: rightA.forearmPivot,
+    leftLeg: leftL.hip,
+    rightLeg: rightL.hip,
+    leftKnee: leftL.knee,
+    rightKnee: rightL.knee,
+    drapePivot,
+    gaitPhase: Math.random() * Math.PI * 2,
+  };
+}
+

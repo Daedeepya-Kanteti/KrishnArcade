@@ -467,7 +467,7 @@ export function MatkaSmash({
 
     // Pointer listeners on canvas container: single-finger/left-click aims & releases; right-click / two-finger orbits camera
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button === 2 || camRig.isTwoFingerActive()) return;
+      if (e.button === 2 || e.button === 1 || e.shiftKey || camRig.isTwoFingerActive() || camRig.isOrbitDragging()) return;
       if (sim.phase !== 'playing' || sim.pebbleActive || sim.throwsLeft <= 0 || sim.pendingOutcome) return;
       if (sim.aiming) return;
       // Ignore clicks targeting HUD buttons
@@ -490,7 +490,7 @@ export function MatkaSmash({
 
     const onPointerMove = (e: PointerEvent) => {
       if (!sim.aiming || e.pointerId !== sim.pointerId) return;
-      if (camRig.isTwoFingerActive()) {
+      if (camRig.isTwoFingerActive() || camRig.isOrbitDragging()) {
         sim.aiming = false;
         sim.pointerId = -1;
         setAimingUi(false);
@@ -973,7 +973,7 @@ export function MatkaSmash({
           <button
             type="button"
             onClick={handleResetCamera}
-            title="Reset Camera (Right-drag or Q/E to orbit)"
+            title="Reset Camera (Right/Middle/Shift+Left drag, Q·E, Scroll, or 2-finger drag)"
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-300/30 bg-[#180f33]/88 px-2.5 text-xs font-medium text-cream-muted hover:text-cream hover:border-amber-300/60 transition-colors"
           >
             <Compass className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />

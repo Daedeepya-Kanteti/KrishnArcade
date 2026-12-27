@@ -1,28 +1,37 @@
-// Festive frosted-glass Player Name modal shown on first load (over 3D night sky)
-// and whenever a player clicks "Switch Player".
+// Festive frosted-glass Sign In / Switch Player modal shown on first load
+// and whenever a player clicks "Sign In", "Switch Player", or "Sign Out".
 
-import React, { useEffect, useRef, useState } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { LogOut, Sparkles, UserCheck, UserRound, X } from 'lucide-react';
 import { PeacockFeatherIcon } from './FestiveArtwork';
 import { sanitizeUsername } from '../utils/leaderboard';
+import { listSavedPlayers } from '../utils/storage';
 import { playButtonTap } from '../utils/sound';
 
 interface PlayerNameModalProps {
   initialName?: string;
+  isGuest?: boolean;
   canCancel?: boolean;
   onConfirm: (username: string) => void;
+  onPlayAsGuest: () => void;
+  onSignOut?: () => void;
   onCancel?: () => void;
 }
 
 export function PlayerNameModal({
   initialName = '',
+  isGuest = false,
   canCancel = false,
   onConfirm,
+  onPlayAsGuest,
+  onSignOut,
   onCancel,
 }: PlayerNameModalProps) {
-  const [name, setName] = useState(initialName);
+  const [name, setName] = useState(isGuest ? '' : initialName);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const savedPlayers = useMemo(() => listSavedPlayers(), []);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -48,6 +57,11 @@ export function PlayerNameModal({
       setError('Please enter at least 2 characters.');
       return;
     }
+    if (cleaned.toLowerCase() === 'guest') {
+      playButtonTap();
+      onPlayAsGuest();
+      return;
+    }
     playButtonTap();
     onConfirm(cleaned);
   };
@@ -56,10 +70,10 @@ export function PlayerNameModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Enter Your Player Name"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#060718]/58"
+      aria-label="Sign In or Switch Player"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#060718]/62 backdrop-blur-md"
     >
-      <div className="animate-pop-in relative w-full max-w-[420px] rounded-2xl border border-amber-300/40 bg-[linear-gradient(165deg,rgba(32,20,70,0.86)_0%,rgba(14,10,36,0.92)_100%)] p-6 sm:p-7 shadow-[0_28px_80px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,248,231,0.2)]">
+      <div className="animate-pop-in relative w-full max-w-[440px] rounded-2xl border border-amber-300/40 bg-[linear-gradient(165deg,rgba(32,20,70,0.88)_0%,rgba(14,10,36,0.94)_100%)] p-6 sm:p-7 shadow-[0_28px_80px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,248,231,0.22)]">
         {canCancel && onCancel && (
           <button
             type="button"
@@ -67,7 +81,7 @@ export function PlayerNameModal({
               playButtonTap();
               onCancel();
             }}
-            aria-label="Cancel switching player"
+            aria-label="Close sign in dialog"
             className="arcade-btn arcade-btn-ghost absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-lg text-cream-muted hover:text-cream"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -79,26 +93,24 @@ export function PlayerNameModal({
             <PeacockFeatherIcon className="h-9 w-9 drop-shadow-[0_0_14px_rgba(45,212,191,0.6)]" />
           </div>
           <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-400">
-            {canCancel ? 'Switch Player' : 'Enter Your Player Name'}
+            {canCancel ? 'Sign In / Switch Player' : 'Welcome to KrishnArcade'}
           </h2>
           <p className="mt-1.5 text-sm text-cream-muted">
-            {canCancel
-              ? 'Save scores under a different name on this device.'
-              : 'Welcome to KrishnArcade! Log your scores and climb the festival leaderboard.'}
+            Username only — no password needed. Your unlocked levels &amp; scores load automatically.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-3.5">
+        <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-3">
           <div>
-            <label htmlFor="krishnarcade-player-name" className="sr-only">
-              Player Name
+            <label htmlFor="krishnarcade-player-name" className="block text-xs font-medium text-amber-200/85 mb-1.5">
+              Username
             </label>
             <input
               ref={inputRef}
               id="krishnarcade-player-name"
               type="text"
               maxLength={20}
-              autoComplete="nickname"
+              autoComplete="username"
               placeholder="e.g. Kanha, Radha, Arjun..."
               value={name}
               onChange={(e) => {
@@ -114,15 +126,82 @@ export function PlayerNameModal({
 
           <button
             type="submit"
-            className="arcade-btn arcade-btn-gold gold-shimmer inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm sm:text-base font-semibold min-h-[48px]"
+            className="arcade-btn arcade-btn-gold gold-shimmer inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm sm:text-base font-semibold min-h-[46px]"
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
-            <span>{canCancel ? 'Play as This Player' : 'Enter the Courtyard'}</span>
+            <span>{canCancel && !isGuest ? 'Switch Player' : 'Sign In & Play'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playButtonTap();
+              onPlayAsGuest();
+            }}
+            className="arcade-btn arcade-btn-ghost inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-xs sm:text-sm font-medium text-cream-muted hover:text-cream min-h-[42px]"
+          >
+            <UserRound className="h-4 w-4" aria-hidden="true" />
+            <span>Play as Guest / Signed Out</span>
           </button>
         </form>
 
-        <p className="mt-4 text-center text-[11px] text-cream-muted/75">
-          Each player tracks their own Festival Score, unlocks &amp; high scores locally.
+        {savedPlayers.length > 0 && (
+          <div className="mt-5 pt-4 border-t border-amber-300/15">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-cream-muted/85">
+                Saved Players on This Device
+              </span>
+              <span className="text-[11px] text-amber-200/75 tabular-nums">
+                {savedPlayers.length} saved
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-0.5">
+              {savedPlayers.map((p) => {
+                const active = !isGuest && initialName.trim().toLowerCase() === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      playButtonTap();
+                      onConfirm(p.name);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                      active
+                        ? 'border-teal-300/70 bg-teal-500/22 text-teal-100'
+                        : 'border-amber-300/25 bg-[#120c2c]/85 text-cream hover:border-amber-300/60 hover:bg-[#1f1548]'
+                    }`}
+                  >
+                    <UserCheck className="h-3 w-3 text-teal-300 shrink-0" aria-hidden="true" />
+                    <span className="max-w-[100px] truncate">{p.name}</span>
+                    <span className="text-[10px] text-amber-200/80 tabular-nums">
+                      {p.totalLevels}L · {p.festivalScore.toLocaleString()}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {canCancel && !isGuest && onSignOut && (
+          <div className="mt-4 flex justify-center">
+            <button
+              type="button"
+              onClick={() => {
+                playButtonTap();
+                onSignOut();
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-orange-300/90 hover:text-orange-200 transition-colors"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Sign Out to Guest</span>
+            </button>
+          </div>
+        )}
+
+        <p className="mt-3.5 text-center text-[11px] text-cream-muted/70">
+          Progress stays saved locally per username — sign back in anytime to continue.
         </p>
       </div>
     </div>

@@ -193,7 +193,7 @@ export const MATKA_LEVELS: MatkaLevelDef[] = [
   {
     level: 6,
     name: 'Twin Beams',
-    throws: 9,
+    throws: 8,
     clayTarget: 6,
     decoyCount: 2,
     mood: 'twin',
@@ -224,7 +224,7 @@ export const MATKA_LEVELS: MatkaLevelDef[] = [
   {
     level: 7,
     name: 'Banyan Terrace',
-    throws: 9,
+    throws: 8,
     clayTarget: 6,
     decoyCount: 2,
     mood: 'banyan',
@@ -255,7 +255,7 @@ export const MATKA_LEVELS: MatkaLevelDef[] = [
   {
     level: 8,
     name: 'Festival Parade',
-    throws: 10,
+    throws: 9,
     clayTarget: 7,
     decoyCount: 3,
     mood: 'parade',
@@ -269,8 +269,8 @@ export const MATKA_LEVELS: MatkaLevelDef[] = [
     lanternColor: 0xffb857,
     exposure: 1.16,
     beams: [
-      { id: 0, y: 5.45, z: -1.65, halfWidth: 5.1, moveAmp: 1.15, moveSpeed: 1.08, movePhase: 0.0 },
-      { id: 1, y: 5.75, z: -3.55, halfWidth: 5.7, moveAmp: 1.0, moveSpeed: 0.92, movePhase: Math.PI },
+      { id: 0, y: 5.45, z: -1.65, halfWidth: 5.1, moveAmp: 1.32, moveSpeed: 1.24, movePhase: 0.0 },
+      { id: 1, y: 5.75, z: -3.55, halfWidth: 5.7, moveAmp: 1.15, moveSpeed: 1.06, movePhase: Math.PI },
     ],
     pots: [
       { kind: 'clay', beamId: 0, offsetX: -3.0, ropeLen: 1.75, swayAmp: 0.21, swaySpeed: 1.9, swayPhase: 0.2, scale: 0.94 },
@@ -288,7 +288,7 @@ export const MATKA_LEVELS: MatkaLevelDef[] = [
   {
     level: 9,
     name: 'Darbar Pavilion',
-    throws: 10,
+    throws: 9,
     clayTarget: 7,
     decoyCount: 3,
     mood: 'darbar',
@@ -302,8 +302,8 @@ export const MATKA_LEVELS: MatkaLevelDef[] = [
     lanternColor: 0xffd17a,
     exposure: 1.15,
     beams: [
-      { id: 0, y: 5.4, z: -1.6, halfWidth: 5.1, moveAmp: 1.35, moveSpeed: 1.22, movePhase: 0.4 },
-      { id: 1, y: 5.75, z: -3.55, halfWidth: 5.8, moveAmp: 1.2, moveSpeed: 1.05, movePhase: 3.5 },
+      { id: 0, y: 5.4, z: -1.6, halfWidth: 5.1, moveAmp: 1.5, moveSpeed: 1.38, movePhase: 0.4 },
+      { id: 1, y: 5.75, z: -3.55, halfWidth: 5.8, moveAmp: 1.35, moveSpeed: 1.18, movePhase: 3.5 },
     ],
     pots: [
       { kind: 'clay', beamId: 0, offsetX: -3.1, ropeLen: 1.8, swayAmp: 0.23, swaySpeed: 2.05, swayPhase: 0.0, scale: 0.92 },
@@ -321,7 +321,7 @@ export const MATKA_LEVELS: MatkaLevelDef[] = [
   {
     level: 10,
     name: 'Royal Terrace',
-    throws: 11,
+    throws: 10,
     clayTarget: 8,
     decoyCount: 3,
     mood: 'royal',
@@ -335,8 +335,8 @@ export const MATKA_LEVELS: MatkaLevelDef[] = [
     lanternColor: 0xffd67f,
     exposure: 1.18,
     beams: [
-      { id: 0, y: 5.4, z: -1.5, halfWidth: 5.2, moveAmp: 1.5, moveSpeed: 1.32, movePhase: 0.0 },
-      { id: 1, y: 5.75, z: -3.5, halfWidth: 5.9, moveAmp: 1.4, moveSpeed: 1.18, movePhase: Math.PI },
+      { id: 0, y: 5.4, z: -1.5, halfWidth: 5.2, moveAmp: 1.65, moveSpeed: 1.48, movePhase: 0.0 },
+      { id: 1, y: 5.75, z: -3.5, halfWidth: 5.9, moveAmp: 1.55, moveSpeed: 1.32, movePhase: Math.PI },
     ],
     pots: [
       { kind: 'clay', beamId: 0, offsetX: -3.2, ropeLen: 1.75, swayAmp: 0.24, swaySpeed: 2.18, swayPhase: 0.0, scale: 0.9 },

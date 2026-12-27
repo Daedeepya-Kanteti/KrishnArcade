@@ -104,16 +104,16 @@ const JUMP_VEL = 12.6;
 const SHIELD_STREAK_TARGET = 10;
 
 const DASH_LEVELS: DashLevelDef[] = [
-  { level: 1, title: 'Veranda Lane', theme: 'veranda', targetPots: 12, speed: 13.5, spawnInterval: 1.52, doubleChance: 0.14, patrolGuards: false },
-  { level: 2, title: 'Veranda Sprint', theme: 'veranda', targetPots: 15, speed: 15.0, spawnInterval: 1.4, doubleChance: 0.24, patrolGuards: false },
-  { level: 3, title: 'Market Street', theme: 'market', targetPots: 18, speed: 16.4, spawnInterval: 1.28, doubleChance: 0.32, patrolGuards: false },
-  { level: 4, title: 'Bazaar Rush', theme: 'market', targetPots: 21, speed: 17.6, spawnInterval: 1.2, doubleChance: 0.38, patrolGuards: true },
-  { level: 5, title: 'Festival Parade', theme: 'market', targetPots: 24, speed: 18.8, spawnInterval: 1.12, doubleChance: 0.44, patrolGuards: true },
-  { level: 6, title: 'Banyan Path', theme: 'banyan', targetPots: 28, speed: 20.0, spawnInterval: 1.05, doubleChance: 0.5, patrolGuards: true },
-  { level: 7, title: 'Firefly Grove', theme: 'banyan', targetPots: 32, speed: 21.2, spawnInterval: 0.99, doubleChance: 0.55, patrolGuards: true },
-  { level: 8, title: 'Shadow Canopy', theme: 'banyan', targetPots: 36, speed: 22.4, spawnInterval: 0.94, doubleChance: 0.6, patrolGuards: true },
-  { level: 9, title: 'Yamuna Bridge', theme: 'yamuna', targetPots: 40, speed: 23.6, spawnInterval: 0.89, doubleChance: 0.64, patrolGuards: true },
-  { level: 10, title: 'Midnight Dash', theme: 'yamuna', targetPots: 45, speed: 24.8, spawnInterval: 0.84, doubleChance: 0.68, patrolGuards: true },
+  { level: 1, title: 'Veranda Lane', theme: 'veranda', targetPots: 12, speed: 12.8, spawnInterval: 1.56, doubleChance: 0.12, patrolGuards: false },
+  { level: 2, title: 'Veranda Sprint', theme: 'veranda', targetPots: 15, speed: 14.4, spawnInterval: 1.42, doubleChance: 0.22, patrolGuards: false },
+  { level: 3, title: 'Market Street', theme: 'market', targetPots: 18, speed: 16.0, spawnInterval: 1.3, doubleChance: 0.3, patrolGuards: false },
+  { level: 4, title: 'Bazaar Rush', theme: 'market', targetPots: 22, speed: 17.6, spawnInterval: 1.18, doubleChance: 0.38, patrolGuards: true },
+  { level: 5, title: 'Festival Parade', theme: 'market', targetPots: 26, speed: 19.2, spawnInterval: 1.08, doubleChance: 0.46, patrolGuards: true },
+  { level: 6, title: 'Banyan Path', theme: 'banyan', targetPots: 30, speed: 20.8, spawnInterval: 0.99, doubleChance: 0.54, patrolGuards: true },
+  { level: 7, title: 'Firefly Grove', theme: 'banyan', targetPots: 34, speed: 22.4, spawnInterval: 0.92, doubleChance: 0.6, patrolGuards: true },
+  { level: 8, title: 'Shadow Canopy', theme: 'banyan', targetPots: 38, speed: 24.0, spawnInterval: 0.86, doubleChance: 0.66, patrolGuards: true },
+  { level: 9, title: 'Yamuna Bridge', theme: 'yamuna', targetPots: 43, speed: 25.6, spawnInterval: 0.8, doubleChance: 0.72, patrolGuards: true },
+  { level: 10, title: 'Midnight Dash', theme: 'yamuna', targetPots: 48, speed: 27.2, spawnInterval: 0.76, doubleChance: 0.76, patrolGuards: true },
 ];
 
 const DASH_LEVEL_ENTRIES: LevelGridEntry[] = DASH_LEVELS.map((l) => ({

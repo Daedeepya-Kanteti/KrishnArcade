@@ -103,16 +103,16 @@ const ADJACENCY: ReadonlyArray<ReadonlyArray<number>> = [
 ];
 
 const KALIYA_LEVELS: KaliyaLevelDef[] = [
-  { level: 1, title: 'First Ripple', duration: 18, minStrikes: 1, maxStrikes: 1, telegraphSec: 1.15, cooldownSec: 1.55, allowSweep: false },
-  { level: 2, title: 'River Mist', duration: 20, minStrikes: 1, maxStrikes: 1, telegraphSec: 1.08, cooldownSec: 1.4, allowSweep: false },
-  { level: 3, title: 'Dual Coils', duration: 22, minStrikes: 1, maxStrikes: 2, telegraphSec: 1.02, cooldownSec: 1.28, allowSweep: false },
-  { level: 4, title: 'Amber Gaze', duration: 24, minStrikes: 2, maxStrikes: 2, telegraphSec: 0.96, cooldownSec: 1.18, allowSweep: false },
-  { level: 5, title: 'Emerald Surge', duration: 26, minStrikes: 2, maxStrikes: 2, telegraphSec: 0.92, cooldownSec: 1.1, allowSweep: true },
-  { level: 6, title: 'Midnight Tide', duration: 28, minStrikes: 2, maxStrikes: 3, telegraphSec: 0.87, cooldownSec: 1.02, allowSweep: true },
-  { level: 7, title: 'Serpent Dance', duration: 30, minStrikes: 2, maxStrikes: 3, telegraphSec: 0.83, cooldownSec: 0.94, allowSweep: true },
-  { level: 8, title: 'Stormy Yamuna', duration: 32, minStrikes: 3, maxStrikes: 3, telegraphSec: 0.78, cooldownSec: 0.88, allowSweep: true },
-  { level: 9, title: "Kaliya's Wrath", duration: 34, minStrikes: 3, maxStrikes: 3, telegraphSec: 0.74, cooldownSec: 0.82, allowSweep: true },
-  { level: 10, title: 'Yamuna Master', duration: 35, minStrikes: 3, maxStrikes: 4, telegraphSec: 0.7, cooldownSec: 0.76, allowSweep: true },
+  { level: 1, title: 'First Ripple', duration: 18, minStrikes: 1, maxStrikes: 1, telegraphSec: 1.22, cooldownSec: 1.6, allowSweep: false },
+  { level: 2, title: 'River Mist', duration: 20, minStrikes: 1, maxStrikes: 1, telegraphSec: 1.12, cooldownSec: 1.44, allowSweep: false },
+  { level: 3, title: 'Dual Coils', duration: 22, minStrikes: 1, maxStrikes: 2, telegraphSec: 1.04, cooldownSec: 1.3, allowSweep: false },
+  { level: 4, title: 'Amber Gaze', duration: 24, minStrikes: 2, maxStrikes: 2, telegraphSec: 0.96, cooldownSec: 1.16, allowSweep: false },
+  { level: 5, title: 'Emerald Surge', duration: 26, minStrikes: 2, maxStrikes: 2, telegraphSec: 0.89, cooldownSec: 1.04, allowSweep: true },
+  { level: 6, title: 'Midnight Tide', duration: 28, minStrikes: 2, maxStrikes: 3, telegraphSec: 0.82, cooldownSec: 0.94, allowSweep: true },
+  { level: 7, title: 'Serpent Dance', duration: 30, minStrikes: 2, maxStrikes: 3, telegraphSec: 0.76, cooldownSec: 0.84, allowSweep: true },
+  { level: 8, title: 'Stormy Yamuna', duration: 32, minStrikes: 3, maxStrikes: 3, telegraphSec: 0.69, cooldownSec: 0.76, allowSweep: true },
+  { level: 9, title: "Kaliya's Wrath", duration: 34, minStrikes: 3, maxStrikes: 4, telegraphSec: 0.63, cooldownSec: 0.68, allowSweep: true },
+  { level: 10, title: 'Yamuna Master', duration: 36, minStrikes: 3, maxStrikes: 4, telegraphSec: 0.58, cooldownSec: 0.62, allowSweep: true },
 ];
 
 const KALIYA_LEVEL_ENTRIES: LevelGridEntry[] = KALIYA_LEVELS.map((l) => ({
@@ -701,12 +701,12 @@ export function KaliyaDodge({
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button === 2 || camRig.isTwoFingerActive()) return;
+      if (e.button === 2 || e.button === 1 || e.shiftKey || camRig.isTwoFingerActive() || camRig.isOrbitDragging()) return;
       if ((e.target as Element | null)?.closest?.('button')) return;
       if (!gestureActive) beginGesture(e.clientX, e.clientY);
     };
     const onPointerMove = (e: PointerEvent) => {
-      if (camRig.isTwoFingerActive()) {
+      if (camRig.isTwoFingerActive() || camRig.isOrbitDragging()) {
         cancelGesture();
         return;
       }
@@ -1090,7 +1090,7 @@ export function KaliyaDodge({
             playButtonTap();
             gameApiRef.current?.resetCamera();
           }}
-          title="Reset camera (right-drag / Q·E / two-finger twist to orbit)"
+          title="Reset camera (Right/Middle/Shift+Left drag, Q·E, Scroll, or 2-finger drag)"
           aria-label="Reset camera"
           className="arcade-btn arcade-btn-ghost absolute top-3 right-3 z-10 flex h-9 w-9 items-center justify-center rounded-lg bg-[#0d1730]/82 text-amber-200/90 hover:text-amber-100"
         >
