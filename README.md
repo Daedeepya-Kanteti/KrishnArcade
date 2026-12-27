@@ -233,10 +233,6 @@ npm run preview
 
 ---
 
-## 📸 Screenshots & Screen Recordings
-
-> Drop captured screenshots and an optional gameplay GIF/video into `docs/screenshots/` using the filenames below so they render automatically on GitHub.
-
 ### Gameplay Demo
 ![KrishnArcade Gameplay Demo](docs/screenshots/gameplay-demo.gif)
 
@@ -244,15 +240,20 @@ npm run preview
 
 | Hub & Nocturnal Vrindavan 3D Backdrop | Gokul Dash 3D |
 | :---: | :---: |
-| ![KrishnArcade Hub](docs/screenshots/hub.png) | ![Gokul Dash 3D](docs/screenshots/gokul-dash.png) |
+| <img width="917" height="897" alt="screen" src="https://github.com/user-attachments/assets/be106392-52b0-4f21-b0ea-8a4a7766bd9d" />
+ | <img width="1024" height="483" alt="gokul dash" src="https://github.com/user-attachments/assets/d79b8f6f-bd64-4319-820d-70fa20cb51fe" />|
 
 | Matka Smash 3D | Dahi Handi 3D |
 | :---: | :---: |
-| ![Matka Smash 3D](docs/screenshots/matka-smash.png) | ![Dahi Handi 3D](docs/screenshots/dahi-handi.png) |
+| <img width="1024" height="486" alt="matka smash" src="https://github.com/user-attachments/assets/e5b3e5b6-7cef-48dc-bbd1-bb81e105b6c2" />
+ | <img width="1024" height="485" alt="dahi handi" src="https://github.com/user-attachments/assets/95356e65-5939-4ea0-96b7-6eaf9f604650" />
+ |
 
 | Makhan Chor | Kaliya Dodge 3D |
 | :---: | :---: |
-| ![Makhan Chor](docs/screenshots/makhan-chor.png) | ![Kaliya Dodge 3D](docs/screenshots/kaliya-dodge.png) |
+| <img width="1024" height="482" alt="makhan chor" src="https://github.com/user-attachments/assets/7eba5e17-d902-4747-bf08-41a0e82cf445" />
+ | <img width="1024" height="487" alt="kaliya dodge" src="https://github.com/user-attachments/assets/d3d2b29b-bcfb-4614-ab20-9e9a8942a85c" />
+ |
 
 ---
 
