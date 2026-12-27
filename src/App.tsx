@@ -656,124 +656,7 @@ export default function App() {
 
             {/* 5 Large Interactive Game Cards (balanced 3-over-2 showcase on desktop) */}
             <div className="flex flex-wrap justify-center gap-5 lg:gap-6">
-              {/* Card 1: Makhan Chor */}
-              <article
-                onClick={() => openGame('makhan')}
-                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-amber-300/25 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-amber-300/60 hover:shadow-[0_22px_48px_rgba(245,158,11,0.18)] active:scale-[0.985]"
-              >
-                <div className="aspect-[16/9] w-full overflow-hidden border-b border-amber-300/20 bg-[#1b123b]">
-                  <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
-                    <MakhanCardArt />
-                  </div>
-                </div>
-                <div className="p-5 sm:p-6 flex flex-col flex-1">
-                  <div className="text-xs font-medium text-amber-200/85 mb-1.5">
-                    3D Isometric Stealth · 10 Levels
-                  </div>
-                  <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
-                    Makhan Chor
-                  </h2>
-                  <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
-                    Guide low-poly Krishna across the sandstone courtyard to claim the golden butter pot.
-                  </p>
-                  <div className="mt-5 pt-4 border-t border-amber-300/15 flex items-center justify-between gap-3">
-                    <span className="text-xs text-cream-muted tabular-nums">
-                      Cleared: <strong className="text-cream">{stats.makhanLevelsCleared}/10</strong>
-                      <span className="ml-2 text-amber-300">★ {countGameStars(stats.levelStars.makhan)}/30</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openGame('makhan');
-                      }}
-                      className="arcade-btn arcade-btn-gold gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
-                    >
-                      Play Now
-                    </button>
-                  </div>
-                </div>
-              </article>
-
-              {/* Card 2: Kaliya Dodge 3D */}
-              <article
-                onClick={() => openGame('kaliya')}
-                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-teal-300/25 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-teal-300/60 hover:shadow-[0_22px_48px_rgba(45,212,191,0.18)] active:scale-[0.985]"
-              >
-                <div className="aspect-[16/9] w-full overflow-hidden border-b border-teal-300/20 bg-[#081632]">
-                  <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
-                    <KaliyaCardArt />
-                  </div>
-                </div>
-                <div className="p-5 sm:p-6 flex flex-col flex-1">
-                  <div className="text-xs font-medium text-teal-200/90 mb-1.5">
-                    3D River Survival · 10 Levels
-                  </div>
-                  <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
-                    Kaliya Dodge 3D
-                  </h2>
-                  <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
-                    Hop across moonlit Yamuna lotus pads and outdance Kaliya&apos;s telegraphed strikes.
-                  </p>
-                  <div className="mt-5 pt-4 border-t border-teal-300/15 flex items-center justify-between gap-3">
-                    <span className="text-xs text-cream-muted tabular-nums">
-                      Cleared: <strong className="text-cream">{stats.kaliyaLevelsCleared}/10</strong>
-                      <span className="ml-2 text-amber-300">★ {countGameStars(stats.levelStars.kaliya)}/30</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openGame('kaliya');
-                      }}
-                      className="arcade-btn arcade-btn-teal gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
-                    >
-                      Play Now
-                    </button>
-                  </div>
-                </div>
-              </article>
-
-              {/* Card 3: Dahi Handi */}
-              <article
-                onClick={() => openGame('dahi')}
-                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-orange-400/25 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-orange-300/60 hover:shadow-[0_22px_48px_rgba(234,88,12,0.2)] active:scale-[0.985]"
-              >
-                <div className="aspect-[16/9] w-full overflow-hidden border-b border-orange-400/20 bg-[#351833]">
-                  <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
-                    <DahiHandiCardArt />
-                  </div>
-                </div>
-                <div className="p-5 sm:p-6 flex flex-col flex-1">
-                  <div className="text-xs font-medium text-orange-200/90 mb-1.5">
-                    3D Pyramid Builder · 10 Levels
-                  </div>
-                  <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
-                    Dahi Handi 3D
-                  </h2>
-                  <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
-                    Pick the right Govinda human pyramid formation so Baby Krishna can climb up and smash the hanging Handi pot.
-                  </p>
-                  <div className="mt-5 pt-4 border-t border-orange-400/15 flex items-center justify-between gap-3">
-                    <span className="text-xs text-cream-muted tabular-nums">
-                      Cleared: <strong className="text-cream">{stats.dahiLevelsCleared}/10</strong>
-                      <span className="ml-2 text-amber-300">★ {countGameStars(stats.levelStars.dahi)}/30</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openGame('dahi');
-                      }}
-                      className="arcade-btn arcade-btn-orange gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
-                    >
-                      Play Now
-                    </button>
-                  </div>
-                </div>
-              </article>
-
-              {/* Card 4: Gokul Dash 3D */}
+              {/* Card 1: Gokul Dash 3D */}
               <article
                 onClick={() => openGame('gokul')}
                 className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-sky-300/25 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-sky-300/65 hover:shadow-[0_22px_48px_rgba(56,189,248,0.2)] active:scale-[0.985]"
@@ -812,7 +695,7 @@ export default function App() {
                 </div>
               </article>
 
-              {/* Card 5: Matka Smash 3D */}
+              {/* Card 2: Matka Smash 3D */}
               <article
                 onClick={() => openGame('matka')}
                 className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-orange-300/28 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-orange-300/68 hover:shadow-[0_22px_48px_rgba(251,146,60,0.2)] active:scale-[0.985]"
@@ -844,6 +727,123 @@ export default function App() {
                         openGame('matka');
                       }}
                       className="arcade-btn arcade-btn-gold gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
+                    >
+                      Play Now
+                    </button>
+                  </div>
+                </div>
+              </article>
+
+              {/* Card 3: Dahi Handi 3D */}
+              <article
+                onClick={() => openGame('dahi')}
+                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-orange-400/25 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-orange-300/60 hover:shadow-[0_22px_48px_rgba(234,88,12,0.2)] active:scale-[0.985]"
+              >
+                <div className="aspect-[16/9] w-full overflow-hidden border-b border-orange-400/20 bg-[#351833]">
+                  <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
+                    <DahiHandiCardArt />
+                  </div>
+                </div>
+                <div className="p-5 sm:p-6 flex flex-col flex-1">
+                  <div className="text-xs font-medium text-orange-200/90 mb-1.5">
+                    3D Pyramid Builder · 10 Levels
+                  </div>
+                  <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
+                    Dahi Handi 3D
+                  </h2>
+                  <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
+                    Pick the right Govinda human pyramid formation so Baby Krishna can climb up and smash the hanging Handi pot.
+                  </p>
+                  <div className="mt-5 pt-4 border-t border-orange-400/15 flex items-center justify-between gap-3">
+                    <span className="text-xs text-cream-muted tabular-nums">
+                      Cleared: <strong className="text-cream">{stats.dahiLevelsCleared}/10</strong>
+                      <span className="ml-2 text-amber-300">★ {countGameStars(stats.levelStars.dahi)}/30</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openGame('dahi');
+                      }}
+                      className="arcade-btn arcade-btn-orange gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
+                    >
+                      Play Now
+                    </button>
+                  </div>
+                </div>
+              </article>
+
+              {/* Card 4: Makhan Chor */}
+              <article
+                onClick={() => openGame('makhan')}
+                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-amber-300/25 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-amber-300/60 hover:shadow-[0_22px_48px_rgba(245,158,11,0.18)] active:scale-[0.985]"
+              >
+                <div className="aspect-[16/9] w-full overflow-hidden border-b border-amber-300/20 bg-[#1b123b]">
+                  <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
+                    <MakhanCardArt />
+                  </div>
+                </div>
+                <div className="p-5 sm:p-6 flex flex-col flex-1">
+                  <div className="text-xs font-medium text-amber-200/85 mb-1.5">
+                    3D Isometric Stealth · 10 Levels
+                  </div>
+                  <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
+                    Makhan Chor
+                  </h2>
+                  <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
+                    Guide low-poly Krishna across the sandstone courtyard to claim the golden butter pot.
+                  </p>
+                  <div className="mt-5 pt-4 border-t border-amber-300/15 flex items-center justify-between gap-3">
+                    <span className="text-xs text-cream-muted tabular-nums">
+                      Cleared: <strong className="text-cream">{stats.makhanLevelsCleared}/10</strong>
+                      <span className="ml-2 text-amber-300">★ {countGameStars(stats.levelStars.makhan)}/30</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openGame('makhan');
+                      }}
+                      className="arcade-btn arcade-btn-gold gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
+                    >
+                      Play Now
+                    </button>
+                  </div>
+                </div>
+              </article>
+
+              {/* Card 5: Kaliya Dodge 3D */}
+              <article
+                onClick={() => openGame('kaliya')}
+                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-teal-300/25 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-teal-300/60 hover:shadow-[0_22px_48px_rgba(45,212,191,0.18)] active:scale-[0.985]"
+              >
+                <div className="aspect-[16/9] w-full overflow-hidden border-b border-teal-300/20 bg-[#081632]">
+                  <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
+                    <KaliyaCardArt />
+                  </div>
+                </div>
+                <div className="p-5 sm:p-6 flex flex-col flex-1">
+                  <div className="text-xs font-medium text-teal-200/90 mb-1.5">
+                    3D River Survival · 10 Levels
+                  </div>
+                  <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
+                    Kaliya Dodge 3D
+                  </h2>
+                  <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
+                    Hop across moonlit Yamuna lotus pads and outdance Kaliya&apos;s telegraphed strikes.
+                  </p>
+                  <div className="mt-5 pt-4 border-t border-teal-300/15 flex items-center justify-between gap-3">
+                    <span className="text-xs text-cream-muted tabular-nums">
+                      Cleared: <strong className="text-cream">{stats.kaliyaLevelsCleared}/10</strong>
+                      <span className="ml-2 text-amber-300">★ {countGameStars(stats.levelStars.kaliya)}/30</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openGame('kaliya');
+                      }}
+                      className="arcade-btn arcade-btn-teal gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
                     >
                       Play Now
                     </button>
