@@ -6,7 +6,9 @@ export interface ArcadeStats {
   festivalScore: number;
   makhanLevelsCleared: number;
   makhanBestScore: number;
+  bansuriLevelsCleared: number;
   bansuriBestStreak: number;
+  dahiLevelsCleared: number;
   dahiBestTiers: number;
   dahiBestScore: number;
 }
@@ -15,10 +17,18 @@ const DEFAULT_STATS: ArcadeStats = {
   festivalScore: 0,
   makhanLevelsCleared: 0,
   makhanBestScore: 0,
+  bansuriLevelsCleared: 0,
   bansuriBestStreak: 0,
+  dahiLevelsCleared: 0,
   dahiBestTiers: 0,
   dahiBestScore: 0,
 };
+
+function clampLevel(val: unknown): number {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(10, Math.floor(n)));
+}
 
 export function loadStats(): ArcadeStats {
   try {
@@ -27,9 +37,11 @@ export function loadStats(): ArcadeStats {
     const parsed = JSON.parse(raw) as Partial<ArcadeStats>;
     return {
       festivalScore: Number.isFinite(parsed.festivalScore) ? Number(parsed.festivalScore) : 0,
-      makhanLevelsCleared: Number.isFinite(parsed.makhanLevelsCleared) ? Number(parsed.makhanLevelsCleared) : 0,
+      makhanLevelsCleared: clampLevel(parsed.makhanLevelsCleared),
       makhanBestScore: Number.isFinite(parsed.makhanBestScore) ? Number(parsed.makhanBestScore) : 0,
+      bansuriLevelsCleared: clampLevel(parsed.bansuriLevelsCleared),
       bansuriBestStreak: Number.isFinite(parsed.bansuriBestStreak) ? Number(parsed.bansuriBestStreak) : 0,
+      dahiLevelsCleared: clampLevel(parsed.dahiLevelsCleared),
       dahiBestTiers: Number.isFinite(parsed.dahiBestTiers) ? Number(parsed.dahiBestTiers) : 0,
       dahiBestScore: Number.isFinite(parsed.dahiBestScore) ? Number(parsed.dahiBestScore) : 0,
     };

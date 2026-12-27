@@ -80,10 +80,11 @@ export default function App() {
   );
 
   const handleBansuriRound = useCallback(
-    (deltaScore: number, streak: number) => {
+    (deltaScore: number, streak: number, levelCleared: number) => {
       updateStats((curr) => ({
         ...curr,
         festivalScore: curr.festivalScore + deltaScore,
+        bansuriLevelsCleared: Math.max(curr.bansuriLevelsCleared, levelCleared),
         bansuriBestStreak: Math.max(curr.bansuriBestStreak, streak),
       }));
     },
@@ -91,10 +92,11 @@ export default function App() {
   );
 
   const handleDahiResult = useCallback(
-    (deltaScore: number, tiersReached: number, runScore: number) => {
+    (deltaScore: number, tiersReached: number, runScore: number, levelCleared: number) => {
       updateStats((curr) => ({
         ...curr,
         festivalScore: curr.festivalScore + deltaScore,
+        dahiLevelsCleared: Math.max(curr.dahiLevelsCleared, levelCleared),
         dahiBestTiers: Math.max(curr.dahiBestTiers, tiersReached),
         dahiBestScore: Math.max(curr.dahiBestScore, runScore),
       }));
@@ -198,7 +200,7 @@ export default function App() {
                 </div>
                 <div className="p-5 sm:p-6 flex flex-col flex-1">
                   <div className="text-xs font-medium text-amber-200/85 mb-1.5">
-                    3D Isometric Stealth · 3 Levels
+                    3D Isometric Stealth · 10 Levels
                   </div>
                   <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
                     Makhan Chor
@@ -208,7 +210,7 @@ export default function App() {
                   </p>
                   <div className="mt-5 pt-4 border-t border-amber-300/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
-                      Cleared: <strong className="text-cream">{stats.makhanLevelsCleared}/3</strong>
+                      Cleared: <strong className="text-cream">{stats.makhanLevelsCleared}/10</strong>
                     </span>
                     <button
                       type="button"
@@ -236,7 +238,7 @@ export default function App() {
                 </div>
                 <div className="p-5 sm:p-6 flex flex-col flex-1">
                   <div className="text-xs font-medium text-teal-200/90 mb-1.5">
-                    3D Lotus Mandala · 5 Flute Notes
+                    3D Lotus Mandala · 10 Levels
                   </div>
                   <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
                     Bansuri Echo
@@ -246,7 +248,7 @@ export default function App() {
                   </p>
                   <div className="mt-5 pt-4 border-t border-teal-300/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
-                      Best streak: <strong className="text-cream">{stats.bansuriBestStreak}</strong>
+                      Cleared: <strong className="text-cream">{stats.bansuriLevelsCleared}/10</strong>
                     </span>
                     <button
                       type="button"
@@ -274,7 +276,7 @@ export default function App() {
                 </div>
                 <div className="p-5 sm:p-6 flex flex-col flex-1">
                   <div className="text-xs font-medium text-orange-200/90 mb-1.5">
-                    3D Timing Stacker · 7 Tiers
+                    3D Timing Stacker · 10 Levels
                   </div>
                   <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
                     Dahi Handi
@@ -284,7 +286,7 @@ export default function App() {
                   </p>
                   <div className="mt-5 pt-4 border-t border-orange-400/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
-                      Best height: <strong className="text-cream">{stats.dahiBestTiers}/7</strong>
+                      Cleared: <strong className="text-cream">{stats.dahiLevelsCleared}/10</strong>
                     </span>
                     <button
                       type="button"
@@ -341,6 +343,7 @@ export default function App() {
 
       {view === 'makhan' && (
         <MakhanChor
+          levelsCleared={stats.makhanLevelsCleared}
           muted={muted}
           onToggleMute={toggleMute}
           onBack={() => setView('hub')}
@@ -351,6 +354,7 @@ export default function App() {
       {view === 'bansuri' && (
         <BansuriEcho
           bestStreak={stats.bansuriBestStreak}
+          levelsCleared={stats.bansuriLevelsCleared}
           muted={muted}
           onToggleMute={toggleMute}
           onBack={() => setView('hub')}
@@ -361,6 +365,7 @@ export default function App() {
       {view === 'dahi' && (
         <DahiHandi
           bestScore={stats.dahiBestScore}
+          levelsCleared={stats.dahiLevelsCleared}
           muted={muted}
           onToggleMute={toggleMute}
           onBack={() => setView('hub')}

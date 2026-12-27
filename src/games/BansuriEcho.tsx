@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GameHeader } from '../components/GameHeader';
+import { LevelSelectModal } from '../components/LevelSelectModal';
 import {
   createCourtyardRenderer,
   createFloatingFireflies,
@@ -17,7 +18,34 @@ import {
   playVictoryCelebration,
 } from '../utils/sound';
 
-type Phase = 'IDLE' | 'PLAYING_SEQ' | 'USER_TURN' | 'ROUND_WIN' | 'GAME_OVER';
+type Phase = 'IDLE' | 'PLAYING_SEQ' | 'USER_TURN' | 'LEVEL_WIN' | 'ALL_CLEAR' | 'GAME_OVER';
+
+interface BansuriLevel {
+  level: number;
+  title: string;
+  notes: number[];
+  stepMs: number;
+}
+
+// 10 soothing Raag Bhupali / Mohanam melodic phrases (2 notes -> 11 notes)
+const BANSURI_LEVELS: BansuriLevel[] = [
+  { level: 1, title: 'First Breath', notes: [0, 1], stepMs: 760 },
+  { level: 2, title: 'Morning Ripple', notes: [0, 1, 2], stepMs: 720 },
+  { level: 3, title: 'Flute Call', notes: [0, 1, 2, 3], stepMs: 680 },
+  { level: 4, title: 'Lotus Sway', notes: [2, 3, 4, 3, 2], stepMs: 640 },
+  { level: 5, title: 'Gokul Breeze', notes: [0, 2, 3, 2, 1, 0], stepMs: 605 },
+  { level: 6, title: 'Yamuna Shimmer', notes: [1, 2, 3, 4, 3, 2, 1], stepMs: 570 },
+  { level: 7, title: 'Peacock Dance', notes: [0, 1, 2, 3, 4, 3, 2, 0], stepMs: 535 },
+  { level: 8, title: 'Moonlit Raag', notes: [4, 3, 2, 3, 4, 3, 2, 1, 0], stepMs: 500 },
+  { level: 9, title: 'Starlit Echo', notes: [0, 2, 1, 3, 2, 4, 3, 2, 1, 0], stepMs: 470 },
+  { level: 10, title: 'Bhupali Finale', notes: [0, 1, 2, 3, 4, 3, 4, 3, 2, 1, 0], stepMs: 440 },
+];
+
+const BANSURI_LEVEL_ENTRIES = BANSURI_LEVELS.map((l) => ({
+  level: l.level,
+  title: l.title,
+  meta: `${l.notes.length} notes`,
+}));
 
 interface PetalMeta {
   index: number;
@@ -75,14 +103,16 @@ function createLotusPetalGeometry(): THREE.ExtrudeGeometry {
 
 interface BansuriEchoProps {
   bestStreak: number;
+  levelsCleared: number;
   muted: boolean;
   onToggleMute: () => void;
   onBack: () => void;
-  onRecordRound: (deltaScore: number, streak: number) => void;
+  onRecordRound: (deltaScore: number, streak: number, levelCleared: number) => void;
 }
 
 export function BansuriEcho({
   bestStreak,
+  levelsCleared,
   muted,
   onToggleMute,
   onBack,
@@ -90,16 +120,20 @@ export function BansuriEcho({
 }: BansuriEchoProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
 
+  const [levelIdx, setLevelIdx] = useState(0);
   const [phase, setPhase] = useState<Phase>('IDLE');
-  const [sequenceLen, setSequenceLen] = useState(0);
+  const [levelSelectOpen, setLevelSelectOpen] = useState(false);
   const [userStep, setUserStep] = useState(0);
   const [streak, setStreak] = useState(0);
   const [localBest, setLocalBest] = useState(bestStreak);
   const [runScore, setRunScore] = useState(0);
+  const [lastEarned, setLastEarned] = useState(0);
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
+  const levelIdxRef = useRef(0);
   const phaseRef = useRef<Phase>('IDLE');
-  const sequenceRef = useRef<number[]>([]);
+  const levelSelectOpenRef = useRef(false);
+  const sequenceRef = useRef<number[]>(BANSURI_LEVELS[0].notes);
   const userStepRef = useRef(0);
   const localBestRef = useRef(bestStreak);
   const timersRef = useRef<number[]>([]);
@@ -120,6 +154,10 @@ export function BansuriEcho({
     phaseRef.current = phase;
   }, [phase]);
 
+  useEffect(() => {
+    levelSelectOpenRef.current = levelSelectOpen;
+  }, [levelSelectOpen]);
+
   const clearTimers = useCallback(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
@@ -132,23 +170,27 @@ export function BansuriEcho({
 
   const sceneApiRef = useRef<{
     triggerPetalFx: (idx: number) => void;
-    spawnWinBurst: () => void;
+    spawnWinBurst: (isFinale?: boolean) => void;
   } | null>(null);
 
-  const playSequence = useCallback(
-    (seq: number[]) => {
+  const playLevel = useCallback(
+    (idx: number) => {
       clearTimers();
+      const lvl = BANSURI_LEVELS[idx];
+      levelIdxRef.current = idx;
+      sequenceRef.current = lvl.notes;
+      setLevelIdx(idx);
+      setLevelSelectOpen(false);
       phaseRef.current = 'PLAYING_SEQ';
       setPhase('PLAYING_SEQ');
       userStepRef.current = 0;
       setUserStep(0);
-      setSequenceLen(seq.length);
 
-      const stepMs = Math.max(430, 680 - seq.length * 22);
-      const noteOnMs = Math.max(280, stepMs - 160);
+      const stepMs = lvl.stepMs;
+      const noteOnMs = Math.max(260, stepMs - 165);
 
-      seq.forEach((petalIdx, i) => {
-        const startDelay = 450 + i * stepMs;
+      lvl.notes.forEach((petalIdx, i) => {
+        const startDelay = 480 + i * stepMs;
         schedule(() => {
           setActiveIdx(petalIdx);
           activeEnergyRef.current[petalIdx] = 1.0;
@@ -164,23 +206,26 @@ export function BansuriEcho({
         setActiveIdx(null);
         phaseRef.current = 'USER_TURN';
         setPhase('USER_TURN');
-      }, 450 + seq.length * stepMs + 140);
+      }, 480 + lvl.notes.length * stepMs + 140);
     },
     [clearTimers, schedule]
   );
 
-  const startGame = useCallback(() => {
-    clearTimers();
-    playButtonTap();
-    setStreak(0);
-    setRunScore(0);
-    const seq = [Math.floor(Math.random() * 5)];
-    sequenceRef.current = seq;
-    playSequence(seq);
-  }, [clearTimers, playSequence]);
+  const startLevel = useCallback(
+    (idx: number, resetRunScore = false) => {
+      playButtonTap();
+      if (resetRunScore) {
+        setRunScore(0);
+        setStreak(0);
+      }
+      playLevel(idx);
+    },
+    [playLevel]
+  );
 
   const handlePetalInput = useCallback(
     (petalIdx: number) => {
+      if (levelSelectOpenRef.current) return;
       const currPhase = phaseRef.current;
       if (currPhase === 'IDLE') {
         setActiveIdx(petalIdx);
@@ -214,28 +259,31 @@ export function BansuriEcho({
         return;
       }
 
-      // Completed entire round!
-      const newStreak = seq.length;
-      const earned = 40 + newStreak * 20;
-      setStreak(newStreak);
+      // Completed the level melody!
+      const lvl = BANSURI_LEVELS[levelIdxRef.current];
+      const isFinale = levelIdxRef.current === BANSURI_LEVELS.length - 1;
+      const noteCount = lvl.notes.length;
+      const earned = 60 + lvl.level * 25 + noteCount * 15 + (isFinale ? 250 : 0);
+      setStreak(noteCount);
+      setLastEarned(earned);
       setRunScore((s) => s + earned);
-      if (newStreak > localBestRef.current) {
-        localBestRef.current = newStreak;
-        setLocalBest(newStreak);
+      if (noteCount > localBestRef.current) {
+        localBestRef.current = noteCount;
+        setLocalBest(noteCount);
       }
-      sceneApiRef.current?.spawnWinBurst();
-      phaseRef.current = 'ROUND_WIN';
-      setPhase('ROUND_WIN');
-      onRecordRef.current(earned, newStreak);
 
-      schedule(() => playVictoryCelebration(), 120);
-      schedule(() => {
-        const nextSeq = [...sequenceRef.current, Math.floor(Math.random() * 5)];
-        sequenceRef.current = nextSeq;
-        playSequence(nextSeq);
-      }, 1150);
+      sceneApiRef.current?.spawnWinBurst(isFinale);
+      if (isFinale) {
+        schedule(() => sceneApiRef.current?.spawnWinBurst(true), 320);
+      }
+      schedule(() => playVictoryCelebration(), 100);
+      onRecordRef.current(earned, noteCount, lvl.level);
+
+      const nextPhase: Phase = isFinale ? 'ALL_CLEAR' : 'LEVEL_WIN';
+      phaseRef.current = nextPhase;
+      setPhase(nextPhase);
     },
-    [clearTimers, playSequence, schedule]
+    [clearTimers, schedule]
   );
 
   // Mount isolated Three.js 3D Floating Lotus Mandala over reflective pool
@@ -468,9 +516,16 @@ export function BansuriEcho({
         spawnRipple(px, pz, PETALS[idx].emissive, 0.35);
         spawnSparks(px, 0.6, pz, 10, PETALS[idx].emissive);
       },
-      spawnWinBurst: () => {
+      spawnWinBurst: (isFinale = false) => {
         spawnRipple(0, 0, 0xfcd34d, 1.4);
-        spawnSparks(0, 0.7, 0, 32, 0xfcd34d);
+        if (isFinale) {
+          spawnRipple(0, 0, 0x2dd4bf, 0.9);
+          spawnRipple(0, 0, 0xf472b6, 0.6);
+          spawnSparks(0, 0.8, 0, 62, 0xfcd34d);
+          spawnSparks(0, 1.1, 0, 28, 0x2dd4bf);
+        } else {
+          spawnSparks(0, 0.7, 0, 36, 0xfcd34d);
+        }
       },
     };
 
@@ -605,28 +660,42 @@ export function BansuriEcho({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (levelSelectOpenRef.current) return;
       if (e.key >= '1' && e.key <= '5') {
         e.preventDefault();
         handlePetalInput(Number(e.key) - 1);
-      } else if ((e.key === 'Enter' || e.key === ' ') && (phaseRef.current === 'IDLE' || phaseRef.current === 'GAME_OVER')) {
-        e.preventDefault();
-        startGame();
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        if (phaseRef.current === 'IDLE' || phaseRef.current === 'GAME_OVER') {
+          e.preventDefault();
+          startLevel(levelIdxRef.current);
+        } else if (phaseRef.current === 'LEVEL_WIN') {
+          e.preventDefault();
+          startLevel(levelIdxRef.current + 1);
+        } else if (phaseRef.current === 'ALL_CLEAR') {
+          e.preventDefault();
+          startLevel(0, true);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handlePetalInput, startGame]);
+  }, [handlePetalInput, startLevel]);
+
+  const currentLevel = BANSURI_LEVELS[levelIdx];
+  const noteTotal = currentLevel.notes.length;
 
   const statusText =
     phase === 'IDLE'
-      ? 'Tap any 3D lotus petal (or keys 1–5) to listen, then start.'
+      ? `Level ${currentLevel.level}: ${currentLevel.title} (${noteTotal} notes) · Tap petals or press Start`
       : phase === 'PLAYING_SEQ'
-      ? 'Listen closely to the Bansuri melody...'
+      ? `Listen closely to "${currentLevel.title}"...`
       : phase === 'USER_TURN'
-      ? `Your turn · Note ${userStep + 1} of ${sequenceLen}`
-      : phase === 'ROUND_WIN'
-      ? `Harmony! Streak ${streak}`
-      : `Melody broken at round ${sequenceLen}`;
+      ? `Your turn · Note ${userStep + 1} of ${noteTotal}`
+      : phase === 'LEVEL_WIN'
+      ? `Lotus blossomed! Level ${currentLevel.level} complete`
+      : phase === 'ALL_CLEAR'
+      ? 'Grand Finale! All 10 Raag Bhupali melodies echoed'
+      : `Melody broken on note ${userStep + 1} of ${noteTotal}`;
 
   return (
     <div className="relative w-full h-screen overflow-hidden bg-[#0f102c] flex flex-col">
@@ -636,13 +705,17 @@ export function BansuriEcho({
         <div className="pointer-events-auto">
           <GameHeader
             title="Bansuri Echo 3D"
-            hint="Click the glowing 3D lotus petals or press keys 1–5 to echo the flute melody."
+            hint={`${currentLevel.title} · Echo ${noteTotal} lotus notes (click petals or keys 1–5)`}
             statLabel="Best"
             statValue={localBest}
-            secondaryLabel="Streak"
-            secondaryValue={streak}
+            secondaryLabel="Level"
+            secondaryValue={`${currentLevel.level} / ${BANSURI_LEVELS.length}`}
             muted={muted}
             onToggleMute={onToggleMute}
+            onOpenLevels={() => {
+              clearTimers();
+              setLevelSelectOpen(true);
+            }}
             onBack={() => {
               clearTimers();
               onBack();
@@ -663,10 +736,10 @@ export function BansuriEcho({
           {phase === 'IDLE' ? (
             <button
               type="button"
-              onClick={startGame}
+              onClick={() => startLevel(levelIdx)}
               className="arcade-btn arcade-btn-gold rounded-lg px-6 py-2 text-sm font-semibold min-h-[42px]"
             >
-              Start Game
+              Play Level {currentLevel.level}
             </button>
           ) : (
             <div className="flex items-center gap-1.5">
@@ -675,7 +748,7 @@ export function BansuriEcho({
                   key={p.index}
                   type="button"
                   onClick={() => handlePetalInput(p.index)}
-                  disabled={phase === 'PLAYING_SEQ' || phase === 'ROUND_WIN'}
+                  disabled={phase !== 'USER_TURN'}
                   className="arcade-btn flex flex-col items-center justify-center rounded-lg border px-3 py-1.5 min-w-[46px] min-h-[44px] text-xs font-semibold text-white transition-transform disabled:opacity-60"
                   style={{
                     backgroundColor: activeIdx === p.index ? p.cssColor : 'rgba(26,18,58,0.9)',
@@ -694,24 +767,75 @@ export function BansuriEcho({
         </div>
       </div>
 
-      {/* Game Over Modal */}
-      {phase === 'GAME_OVER' && (
+      {/* Level Win / Finale / Game Over Modal */}
+      {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR' || phase === 'GAME_OVER') && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0c061d]/75 p-4">
-          <div className="animate-pop-in w-full max-w-[285px] rounded-2xl border border-amber-300/40 bg-[#1e1244] p-6 text-center shadow-2xl">
-            <h2 className="font-display text-2xl font-bold text-cream">Note Missed</h2>
+          <div
+            className={`animate-pop-in w-full max-w-[310px] rounded-2xl border p-6 text-center shadow-2xl ${
+              phase === 'GAME_OVER'
+                ? 'border-red-400/45 bg-[#2a0f24]'
+                : phase === 'ALL_CLEAR'
+                ? 'border-teal-300/60 bg-[#14253e]'
+                : 'border-amber-300/40 bg-[#1e1244]'
+            }`}
+          >
+            <h2 className="font-display text-2xl font-bold text-cream">
+              {phase === 'GAME_OVER'
+                ? 'Note Missed'
+                : phase === 'ALL_CLEAR'
+                ? 'Raag Master!'
+                : 'Lotus Harmony!'}
+            </h2>
             <p className="mt-1.5 text-sm text-cream-muted tabular-nums">
-              Streak: <strong className="text-cream">{streak}</strong> · Score:{' '}
-              <strong className="text-amber-300">{runScore}</strong>
+              {phase === 'GAME_OVER'
+                ? `Level ${currentLevel.level} · Reached note ${userStep + 1}/${noteTotal}`
+                : phase === 'ALL_CLEAR'
+                ? `All 10 melodies echoed! +${lastEarned} pts · Total ${runScore} pts`
+                : `Level ${currentLevel.level} cleared · +${lastEarned} pts (${noteTotal} notes)`}
             </p>
-            <button
-              type="button"
-              onClick={startGame}
-              className="arcade-btn arcade-btn-gold mt-5 w-full rounded-lg px-4 py-2.5 text-sm font-semibold min-h-[44px]"
-            >
-              Play Again
-            </button>
+            <div className="mt-5 flex flex-col gap-2.5">
+              {phase === 'LEVEL_WIN' && (
+                <button
+                  type="button"
+                  onClick={() => startLevel(levelIdx + 1)}
+                  className="arcade-btn arcade-btn-gold w-full rounded-lg px-4 py-2.5 text-sm font-semibold min-h-[44px]"
+                >
+                  Next Level
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (phase === 'ALL_CLEAR') startLevel(0, true);
+                  else startLevel(levelIdx);
+                }}
+                className={`arcade-btn w-full rounded-lg px-4 py-2.5 text-sm font-semibold min-h-[44px] ${
+                  phase === 'LEVEL_WIN' ? 'arcade-btn-ghost' : 'arcade-btn-gold'
+                }`}
+              >
+                {phase === 'GAME_OVER'
+                  ? 'Try Again'
+                  : phase === 'LEVEL_WIN'
+                  ? 'Replay Level'
+                  : 'Play Again'}
+              </button>
+            </div>
           </div>
         </div>
+      )}
+
+      {levelSelectOpen && (
+        <LevelSelectModal
+          gameTitle="Bansuri Echo 3D"
+          entries={BANSURI_LEVEL_ENTRIES}
+          currentLevelIdx={levelIdx}
+          levelsCleared={levelsCleared}
+          onSelect={(idx) => {
+            setLevelIdx(idx);
+            startLevel(idx);
+          }}
+          onClose={() => setLevelSelectOpen(false)}
+        />
       )}
     </div>
   );

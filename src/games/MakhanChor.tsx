@@ -11,6 +11,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
+import { LevelSelectModal } from '../components/LevelSelectModal';
 import { PeacockFeatherIcon, MakhanPotIcon } from '../components/FestiveArtwork';
 import {
   createCourtyardRenderer,
@@ -128,25 +129,34 @@ const LEVELS: LevelDef[] = [
       { x: 1, y: 3, kind: 'pillar' },
       { x: 2, y: 3, kind: 'pots' },
       { x: 4, y: 2, kind: 'pots' },
-      { x: 4, y: 3, kind: 'pillar' },
     ],
     feathers: 2,
     par: 10,
-    maxMoves: 12,
+    maxMoves: 16,
     guards: [
-      {
-        id: 'g1',
-        role: 'gopi',
-        name: 'Gopi',
-        x: 3,
-        y: 1,
-        cycle: ['W', 'S', 'E', 'S'],
-        cone: false,
-      },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 1, cycle: ['S', 'S', 'S', 'S'], cone: false },
     ],
   },
   {
     level: 2,
+    title: 'Garden Edge',
+    start: { x: 0, y: 5 },
+    pot: { x: 5, y: 0 },
+    obstacles: [
+      { x: 1, y: 3, kind: 'pillar' },
+      { x: 2, y: 3, kind: 'pots' },
+      { x: 4, y: 2, kind: 'pots' },
+      { x: 4, y: 3, kind: 'pillar' },
+    ],
+    feathers: 2,
+    par: 10,
+    maxMoves: 15,
+    guards: [
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 1, cycle: ['W', 'S', 'E', 'S'], cone: false },
+    ],
+  },
+  {
+    level: 3,
     title: "Yashoda's Watch",
     start: { x: 0, y: 5 },
     pot: { x: 5, y: 0 },
@@ -158,31 +168,15 @@ const LEVELS: LevelDef[] = [
     ],
     feathers: 2,
     par: 12,
-    maxMoves: 16,
+    maxMoves: 15,
     guards: [
-      {
-        id: 'g1',
-        role: 'gopi',
-        name: 'Gopi',
-        x: 1,
-        y: 1,
-        cycle: ['S', 'E', 'S', 'W'],
-        cone: false,
-      },
-      {
-        id: 'y1',
-        role: 'yashoda',
-        name: 'Yashoda',
-        x: 4,
-        y: 4,
-        cycle: ['W', 'N', 'N', 'W'],
-        cone: true,
-      },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 1, y: 1, cycle: ['S', 'E', 'S', 'W'], cone: false },
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 4, y: 4, cycle: ['W', 'N', 'N', 'W'], cone: true },
     ],
   },
   {
-    level: 3,
-    title: 'Midnight Pantry',
+    level: 4,
+    title: 'Courtyard Arch',
     start: { x: 0, y: 5 },
     pot: { x: 5, y: 0 },
     obstacles: [
@@ -190,41 +184,165 @@ const LEVELS: LevelDef[] = [
       { x: 3, y: 4, kind: 'pillar' },
       { x: 2, y: 2, kind: 'pillar' },
       { x: 4, y: 2, kind: 'pots' },
+      { x: 1, y: 2, kind: 'pillar' },
     ],
     feathers: 2,
-    par: 14,
+    par: 12,
+    maxMoves: 16,
+    guards: [
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 1, y: 1, cycle: ['E', 'S', 'W', 'S'], cone: false },
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 3, y: 1, cycle: ['S', 'E', 'N', 'W'], cone: true },
+      { id: 'g2', role: 'gopi', name: 'Gopi', x: 4, y: 3, cycle: ['N', 'W', 'S', 'W'], cone: false },
+    ],
+  },
+  {
+    level: 5,
+    title: 'Twin Lanterns',
+    start: { x: 0, y: 5 },
+    pot: { x: 5, y: 0 },
+    obstacles: [
+      { x: 0, y: 3, kind: 'pots' },
+      { x: 2, y: 4, kind: 'pillar' },
+      { x: 3, y: 2, kind: 'pillar' },
+      { x: 4, y: 1, kind: 'pots' },
+      { x: 4, y: 4, kind: 'pillar' },
+    ],
+    feathers: 2,
+    par: 12,
+    maxMoves: 16,
+    guards: [
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 2, cycle: ['W', 'S', 'E', 'N'], cone: true },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 1, y: 1, cycle: ['E', 'S', 'E', 'N'], cone: false },
+      { id: 'g2', role: 'gopi', name: 'Gopi', x: 3, y: 4, cycle: ['N', 'W', 'S', 'W'], cone: false },
+    ],
+  },
+  {
+    level: 6,
+    title: 'Spice Pantry',
+    start: { x: 0, y: 5 },
+    pot: { x: 5, y: 0 },
+    obstacles: [
+      { x: 0, y: 2, kind: 'pots' },
+      { x: 1, y: 3, kind: 'pillar' },
+      { x: 2, y: 1, kind: 'pillar' },
+      { x: 3, y: 3, kind: 'pots' },
+      { x: 4, y: 2, kind: 'pillar' },
+      { x: 4, y: 4, kind: 'pots' },
+    ],
+    feathers: 2,
+    par: 16,
     maxMoves: 20,
     guards: [
-      {
-        id: 'g1',
-        role: 'gopi',
-        name: 'Gopi',
-        x: 1,
-        y: 1,
-        cycle: ['E', 'S', 'W', 'S'],
-        cone: false,
-      },
-      {
-        id: 'y1',
-        role: 'yashoda',
-        name: 'Yashoda',
-        x: 3,
-        y: 1,
-        cycle: ['S', 'E', 'N', 'W'],
-        cone: true,
-      },
-      {
-        id: 'g2',
-        role: 'gopi',
-        name: 'Gopi',
-        x: 4,
-        y: 3,
-        cycle: ['N', 'W', 'S', 'W'],
-        cone: false,
-      },
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 3, cycle: ['W', 'N', 'E', 'S'], cone: true },
+      { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 3, cycle: ['S', 'W', 'N', 'W'], cone: true },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 1, y: 0, cycle: ['S', 'E', 'S', 'S'], cone: false },
+    ],
+  },
+  {
+    level: 7,
+    title: 'Pillar Crossing',
+    start: { x: 0, y: 5 },
+    pot: { x: 5, y: 0 },
+    obstacles: [
+      { x: 1, y: 4, kind: 'pillar' },
+      { x: 1, y: 2, kind: 'pots' },
+      { x: 2, y: 2, kind: 'pillar' },
+      { x: 3, y: 4, kind: 'pillar' },
+      { x: 4, y: 2, kind: 'pots' },
+      { x: 4, y: 4, kind: 'pillar' },
+      { x: 2, y: 0, kind: 'pots' },
+    ],
+    feathers: 2,
+    par: 12,
+    maxMoves: 16,
+    guards: [
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 2, y: 3, cycle: ['S', 'E', 'N', 'W'], cone: false },
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 3, y: 1, cycle: ['W', 'S', 'E', 'N'], cone: true },
+      { id: 'g2', role: 'gopi', name: 'Gopi', x: 4, y: 1, cycle: ['S', 'S', 'W', 'S'], cone: false },
+    ],
+  },
+  {
+    level: 8,
+    title: 'Midnight Cloister',
+    start: { x: 0, y: 5 },
+    pot: { x: 5, y: 0 },
+    obstacles: [
+      { x: 1, y: 4, kind: 'pillar' },
+      { x: 2, y: 2, kind: 'pillar' },
+      { x: 3, y: 4, kind: 'pots' },
+      { x: 4, y: 2, kind: 'pillar' },
+      { x: 1, y: 1, kind: 'pots' },
+      { x: 3, y: 1, kind: 'pillar' },
+      { x: 4, y: 4, kind: 'pots' },
+    ],
+    feathers: 2,
+    par: 12,
+    maxMoves: 16,
+    guards: [
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 2, y: 4, cycle: ['N', 'E', 'N', 'W'], cone: false },
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 1, cycle: ['S', 'W', 'N', 'E'], cone: true },
+      { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 3, cycle: ['N', 'W', 'S', 'W'], cone: true },
+      { id: 'g2', role: 'gopi', name: 'Gopi', x: 0, y: 2, cycle: ['E', 'S', 'E', 'E'], cone: false },
+    ],
+  },
+  {
+    level: 9,
+    title: 'Royal Store',
+    start: { x: 0, y: 5 },
+    pot: { x: 5, y: 0 },
+    obstacles: [
+      { x: 1, y: 4, kind: 'pillar' },
+      { x: 2, y: 3, kind: 'pots' },
+      { x: 2, y: 1, kind: 'pillar' },
+      { x: 3, y: 4, kind: 'pillar' },
+      { x: 3, y: 2, kind: 'pots' },
+      { x: 4, y: 1, kind: 'pillar' },
+      { x: 0, y: 2, kind: 'pots' },
+      { x: 4, y: 4, kind: 'pillar' },
+    ],
+    feathers: 3,
+    par: 12,
+    maxMoves: 16,
+    guards: [
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 1, y: 2, cycle: ['N', 'E', 'S', 'E'], cone: true },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 3, cycle: ['S', 'E', 'N', 'W'], cone: false },
+      { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 2, cycle: ['N', 'W', 'S', 'W'], cone: true },
+      { id: 'g2', role: 'gopi', name: 'Gopi', x: 2, y: 0, cycle: ['E', 'S', 'S', 'S'], cone: false },
+    ],
+  },
+  {
+    level: 10,
+    title: 'Grand Darbar Maze',
+    start: { x: 0, y: 5 },
+    pot: { x: 5, y: 0 },
+    obstacles: [
+      { x: 1, y: 4, kind: 'pillar' },
+      { x: 1, y: 2, kind: 'pillar' },
+      { x: 2, y: 4, kind: 'pots' },
+      { x: 2, y: 1, kind: 'pillar' },
+      { x: 3, y: 3, kind: 'pillar' },
+      { x: 3, y: 1, kind: 'pots' },
+      { x: 4, y: 3, kind: 'pillar' },
+      { x: 4, y: 1, kind: 'pillar' },
+      { x: 0, y: 1, kind: 'pots' },
+    ],
+    feathers: 3,
+    par: 12,
+    maxMoves: 16,
+    guards: [
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 2, cycle: ['S', 'E', 'N', 'W'], cone: true },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 4, cycle: ['N', 'E', 'W', 'N'], cone: false },
+      { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 2, cycle: ['S', 'W', 'S', 'N'], cone: true },
+      { id: 'g2', role: 'gopi', name: 'Gopi', x: 1, y: 0, cycle: ['E', 'S', 'E', 'E'], cone: false },
     ],
   },
 ];
+
+const MAKHAN_LEVEL_ENTRIES = LEVELS.map((l) => ({
+  level: l.level,
+  title: l.title,
+  meta: `${l.maxMoves} moves`,
+}));
 
 function coordKey(x: number, y: number): string {
   return `${x},${y}`;
@@ -347,6 +465,7 @@ function mapKeyToDir(key: string): Direction | null {
 }
 
 interface MakhanChorProps {
+  levelsCleared: number;
   muted: boolean;
   onToggleMute: () => void;
   onBack: () => void;
@@ -354,6 +473,7 @@ interface MakhanChorProps {
 }
 
 export function MakhanChor({
+  levelsCleared,
   muted,
   onToggleMute,
   onBack,
@@ -366,7 +486,9 @@ export function MakhanChor({
   const [feathers, setFeathers] = useState(LEVELS[0].feathers);
   const [runScore, setRunScore] = useState(0);
   const [levelEarned, setLevelEarned] = useState(0);
+  const [lastMovesBonus, setLastMovesBonus] = useState(0);
   const [phase, setPhase] = useState<GamePhase>('PLAYING');
+  const [levelSelectOpen, setLevelSelectOpen] = useState(false);
   const [catcherName, setCatcherName] = useState('Yashoda');
   const [caughtFlashKey, setCaughtFlashKey] = useState(0);
   const [showCaughtFlash, setShowCaughtFlash] = useState(false);
@@ -375,6 +497,7 @@ export function MakhanChor({
   // Mutable simulation refs so Three.js runs without React re-mounts
   const levelIdxRef = useRef(0);
   const phaseRef = useRef<GamePhase>('PLAYING');
+  const levelSelectOpenRef = useRef(false);
   const krishnaCoordRef = useRef<Coord>(LEVELS[0].start);
   const krishnaTargetYawRef = useRef<number>(DIR_YAW.N);
   const hopTimerRef = useRef(0);
@@ -390,6 +513,10 @@ export function MakhanChor({
   const holdTimerRef = useRef<number | null>(null);
   const flashTimerRef = useRef<number | null>(null);
   const heldDirRef = useRef<Direction | null>(null);
+
+  useEffect(() => {
+    levelSelectOpenRef.current = levelSelectOpen;
+  }, [levelSelectOpen]);
 
   const onRecordRef = useRef(onRecordProgress);
   useEffect(() => {
@@ -451,6 +578,7 @@ export function MakhanChor({
       setMoves(0);
       setFeathers(target.feathers);
       setPhase('PLAYING');
+      setLevelSelectOpen(false);
       setShowCaughtFlash(false);
       setCatcherName('Yashoda');
       setStatusNote('Reach the golden butter pot unseen.');
@@ -543,14 +671,16 @@ export function MakhanChor({
       // 2. Reached Makhan pot unseen!
       if (nextK.x === lvl.pot.x && nextK.y === lvl.pot.y) {
         clearAutoTimers();
-        const parBonus = Math.max(0, (lvl.par - nextMoves) * 15);
+        const extraMoves = Math.max(0, lvl.maxMoves - nextMoves);
+        const movesBonus = extraMoves * 20;
         const featherBonus = feathersRef.current * 40;
-        const earned = 150 + lvl.level * 50 + parBonus + featherBonus;
+        const earned = 120 + lvl.level * 30 + movesBonus + featherBonus;
         const nextTotal = runScoreRef.current + earned;
         runScoreRef.current = nextTotal;
         setLevelEarned(earned);
+        setLastMovesBonus(movesBonus);
         setRunScore(nextTotal);
-        sceneApiRef.current?.spawnBurst(lvl.pot.x, lvl.pot.y, 34, 0xfcd34d);
+        sceneApiRef.current?.spawnBurst(lvl.pot.x, lvl.pot.y, levelIdxRef.current === LEVELS.length - 1 ? 64 : 36, 0xfcd34d);
         playVictoryCelebration();
         onRecordRef.current(earned, lvl.level, nextTotal);
 
@@ -560,7 +690,7 @@ export function MakhanChor({
         setPhase(nextPhase);
         setStatusNote(
           nextPhase === 'ALL_CLEAR'
-            ? 'All three butter pots claimed!'
+            ? 'All 10 butter pots claimed!'
             : 'Sweet victory! Makhan pot reached.'
         );
         return nextPhase;
@@ -948,7 +1078,7 @@ export function MakhanChor({
     const pointer = new THREE.Vector2();
 
     const onPointerDown = (e: PointerEvent) => {
-      if (phaseRef.current !== 'PLAYING') return;
+      if (phaseRef.current !== 'PLAYING' || levelSelectOpenRef.current) return;
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1107,6 +1237,7 @@ export function MakhanChor({
   // Keyboard controls (Arrows / WASD hold-to-step, F feather, Space wait, R reset)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (levelSelectOpenRef.current) return;
       if (phaseRef.current !== 'PLAYING') {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -1197,9 +1328,13 @@ export function MakhanChor({
             statLabel="Moves Left"
             statValue={`${movesLeft}/${currentLevel.maxMoves}`}
             secondaryLabel="Level"
-            secondaryValue={`${currentLevel.level}/${LEVELS.length}`}
+            secondaryValue={`${currentLevel.level} / ${LEVELS.length}`}
             muted={muted}
             onToggleMute={onToggleMute}
+            onOpenLevels={() => {
+              clearAutoTimers();
+              setLevelSelectOpen(true);
+            }}
             onBack={() => {
               clearAutoTimers();
               onBack();
@@ -1298,23 +1433,19 @@ export function MakhanChor({
             <span>Feather ({feathers})</span>
           </button>
 
-          {/* Levels & Reset */}
-          <div className="flex items-center gap-1">
-            {LEVELS.map((l, idx) => (
-              <button
-                key={l.level}
-                type="button"
-                onClick={() => {
-                  playButtonTap();
-                  resetLevel(idx);
-                }}
-                className={`arcade-btn px-2.5 py-1.5 rounded-md text-xs font-semibold min-h-[36px] ${
-                  idx === levelIdx ? 'arcade-btn-gold' : 'text-cream-muted hover:text-cream'
-                }`}
-              >
-                L{l.level}
-              </button>
-            ))}
+          {/* Level Select & Reset */}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                playButtonTap();
+                clearAutoTimers();
+                setLevelSelectOpen(true);
+              }}
+              className="arcade-btn arcade-btn-ghost px-3 py-1.5 rounded-md text-xs font-semibold text-amber-200 min-h-[38px] tabular-nums whitespace-nowrap"
+            >
+              L{currentLevel.level}/{LEVELS.length}
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -1322,7 +1453,7 @@ export function MakhanChor({
                 resetLevel(levelIdx);
               }}
               aria-label="Reset level"
-              className="arcade-btn arcade-btn-ghost ml-1 flex h-9 w-9 items-center justify-center rounded-md"
+              className="arcade-btn arcade-btn-ghost flex h-9 w-9 items-center justify-center rounded-md"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -1370,8 +1501,10 @@ export function MakhanChor({
                 : phase === 'TIMES_UP'
                 ? `Out of moves! Reach the Makhan pot within ${currentLevel.maxMoves} moves.`
                 : phase === 'ALL_CLEAR'
-                ? `All 3 levels cleared · Total ${runScore} pts`
-                : `+${levelEarned} pts · Completed in ${moves}/${currentLevel.maxMoves} moves`}
+                ? `All 10 levels cleared! +${levelEarned} pts · Total ${runScore} pts`
+                : `+${levelEarned} pts (${moves}/${currentLevel.maxMoves} moves${
+                    lastMovesBonus > 0 ? ` · +${lastMovesBonus} speed bonus` : ''
+                  })`}
             </p>
             <div className="mt-5 flex flex-col gap-2.5">
               {phase === 'LEVEL_WIN' && (
@@ -1406,6 +1539,17 @@ export function MakhanChor({
             </div>
           </div>
         </div>
+      )}
+
+      {levelSelectOpen && (
+        <LevelSelectModal
+          gameTitle="Makhan Chor 3D"
+          entries={MAKHAN_LEVEL_ENTRIES}
+          currentLevelIdx={levelIdx}
+          levelsCleared={levelsCleared}
+          onSelect={(idx) => resetLevel(idx)}
+          onClose={() => setLevelSelectOpen(false)}
+        />
       )}
     </div>
   );
