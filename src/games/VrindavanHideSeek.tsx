@@ -4,7 +4,7 @@
 // full desktop + mobile virtual-drag/tap controls, and clean GPU disposal.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Eye, EyeOff, Play, RotateCcw, Shield, Sparkles, Trophy, X } from 'lucide-react';
+import { Camera, Eye, EyeOff, Play, RotateCcw, Shield, Sparkles, Trophy, X } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelSelectModal } from '../components/LevelSelectModal';
 import {
@@ -27,6 +27,9 @@ import {
   createTwinklingStars,
   disposeObject3D,
 } from '../three/sceneUtils';
+import { createOrbitCameraRig } from '../three/cameraRig';
+import { setupThreePointFestivalLights } from '../three/pbrMaterials';
+import { animateArticulatedCharacter, ArticulatedCharacterRig } from '../three/humanCharacter';
 import {
   playAbilitySound,
   playAlertPing,
@@ -195,6 +198,7 @@ export function VrindavanHideSeek({
   const gameApiRef = useRef<{
     loadLevel: (idx: number, charId: CharacterId, gameRole: GameRole) => void;
     triggerAbility: () => void;
+    resetCamera: () => void;
   } | null>(null);
 
   phaseRef.current = phase;
@@ -280,30 +284,17 @@ export function VrindavanHideSeek({
       110
     );
 
-    // Three-point warm/cool moonlit Vrindavan lighting
-    const hemi = new THREE.HemisphereLight(0x88b0ff, 0x3b2416, 0.78);
-    scene.add(hemi);
+    // Dramatic three-point festival lighting (cool moonlight key + warm bounce + amber back-rim)
+    setupThreePointFestivalLights(scene, isSoftwareGl, 12);
 
-    const keyLight = new THREE.DirectionalLight(0xffe0a8, 1.55);
-    keyLight.position.set(8, 15, 7);
-    if (!isSoftwareGl) {
-      keyLight.castShadow = true;
-      keyLight.shadow.mapSize.width = 1024;
-      keyLight.shadow.mapSize.height = 1024;
-      keyLight.shadow.camera.near = 1;
-      keyLight.shadow.camera.far = 42;
-      keyLight.shadow.camera.left = -12;
-      keyLight.shadow.camera.right = 12;
-      keyLight.shadow.camera.top = 12;
-      keyLight.shadow.camera.bottom = -12;
-      keyLight.shadow.bias = -0.0005;
-      keyLight.shadow.normalBias = 0.025;
-    }
-    scene.add(keyLight);
-
-    const rimLight = new THREE.DirectionalLight(0x2dd4bf, 0.52);
-    rimLight.position.set(-9, 7, -10);
-    scene.add(rimLight);
+    // Damped spherical 3D orbit/pinch-zoom camera rig (right-click drag / Q-E / scroll / 2-finger touch)
+    const camRig = createOrbitCameraRig(camera, viewport, {
+      defaultTheta: 0,
+      defaultPhi: 0.78,
+      defaultRadius: 14,
+      minRadius: 7.5,
+      maxRadius: 24,
+    });
 
     const stars = createTwinklingStars(scene, 140, 20, 44);
     const fireflies = createFloatingFireflies(scene, 26, 9, 0.5, 4.2, 9);
@@ -396,8 +387,9 @@ export function VrindavanHideSeek({
     let lastCdSent = -1;
     let lastCoverSent = false;
 
-    const camPos = new THREE.Vector3(0, 12.5, 11.5);
-    const camLook = new THREE.Vector3(0, 0.4, 0.5);
+    let prevPlayerX = 0;
+    let prevPlayerZ = 4.6;
+    let prevPlayerYaw = Math.PI;
 
     const updateFit = () => {
       studio.resize(container.clientWidth, container.clientHeight, camera);
@@ -556,12 +548,16 @@ export function VrindavanHideSeek({
       // Spawn playable character
       playerX = currentLvl.playerSpawn[0];
       playerZ = currentLvl.playerSpawn[1];
+      prevPlayerX = playerX;
+      prevPlayerZ = playerZ;
       playerYaw = Math.PI;
+      prevPlayerYaw = playerYaw;
       moveTarget = null;
       playerMesh = buildCharacterMesh(charId);
       playerMesh.position.set(playerX, 0, playerZ);
       playerMesh.rotation.y = playerYaw;
       actorGroup.add(playerMesh);
+      camRig.setDefaults(currentLvl.halfSize * 1.85, 0.76, 0);
 
       // Reset role timers & abilities
       timeRemaining = gameRole === 'hide' ? currentLvl.hideDuration : currentLvl.seekDuration;
@@ -805,6 +801,7 @@ export function VrindavanHideSeek({
     gameApiRef.current = {
       loadLevel: (idx, charId, gameRole) => loadLevel(idx, charId, gameRole),
       triggerAbility: triggerAbilityImpl,
+      resetCamera: () => camRig.reset(),
     };
 
     loadLevel(levelIdxRef.current, charRef.current, roleRef.current);
@@ -910,23 +907,42 @@ export function VrindavanHideSeek({
     };
 
     const onPointerDown = (e: PointerEvent) => {
+      if (e.button === 2 || camRig.isTwoFingerActive()) return;
       if ((e.target as Element | null)?.closest?.('button')) return;
       if (!activeGesture) beginInput(e.clientX, e.clientY);
     };
-    const onPointerMove = (e: PointerEvent) => moveInput(e.clientX, e.clientY);
+    const onPointerMove = (e: PointerEvent) => {
+      if (camRig.isTwoFingerActive()) {
+        cancelInput();
+        return;
+      }
+      moveInput(e.clientX, e.clientY);
+    };
     const onPointerUp = (e: PointerEvent) => endInput(e.clientX, e.clientY);
     const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length >= 2 || camRig.isTwoFingerActive()) {
+        cancelInput();
+        return;
+      }
       if ((e.target as Element | null)?.closest?.('button')) return;
       const t = e.touches[0];
       if (t && !activeGesture) beginInput(t.clientX, t.clientY);
     };
     const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length >= 2 || camRig.isTwoFingerActive()) {
+        cancelInput();
+        return;
+      }
       if (!activeGesture) return;
       e.preventDefault();
       const t = e.touches[0];
       if (t) moveInput(t.clientX, t.clientY);
     };
     const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length > 0 || camRig.isTwoFingerActive()) {
+        cancelInput();
+        return;
+      }
       const t = e.changedTouches[0];
       if (t) endInput(t.clientX, t.clientY);
       else cancelInput();
@@ -1073,14 +1089,29 @@ export function VrindavanHideSeek({
           destMat.opacity = Math.max(0, destMat.opacity - dt * 0.65);
         }
 
-        // Update player mesh + gentle running bob / crouched bush hide
+        // Update player mesh + grounded articulated walk/run/crouch locomotion
+        const stepDist = Math.hypot(playerX - prevPlayerX, playerZ - prevPlayerZ);
+        const speedNorm = dt > 0.0001 ? Math.min(1.4, stepDist / (dt * 4.8)) : 0;
+        const turnDelta = normalizeAngle(playerYaw - prevPlayerYaw);
+        prevPlayerX = playerX;
+        prevPlayerZ = playerZ;
+        prevPlayerYaw = playerYaw;
+
         if (playerMesh) {
-          const moving = mag > 0.1 || dashTimer > 0;
-          const bob = moving ? Math.abs(Math.sin(elapsed * 12)) * 0.14 : Math.sin(elapsed * 2.6) * 0.02;
-          const hideSink = nowInBush && roleRef.current === 'hide' ? -0.18 : 0;
-          playerMesh.position.set(playerX, bob + hideSink, playerZ);
+          playerMesh.position.set(playerX, 0, playerZ);
           playerMesh.rotation.y = playerYaw;
-          playerMesh.scale.setScalar(nowInBush && roleRef.current === 'hide' ? 0.88 : 1.0);
+          playerMesh.scale.setScalar(nowInBush && roleRef.current === 'hide' ? 0.92 : 1.0);
+          const pRig = playerMesh.userData.rig as ArticulatedCharacterRig | undefined;
+          if (pRig) {
+            animateArticulatedCharacter(
+              pRig,
+              dt,
+              dashTimer > 0 ? 1.3 : speedNorm,
+              elapsed,
+              turnDelta,
+              nowInBush && roleRef.current === 'hide'
+            );
+          }
         }
 
         // Aura ring for shield / soft step / stillness
@@ -1163,8 +1194,13 @@ export function VrindavanHideSeek({
                 sk.yaw += normalizeAngle(wantYaw - sk.yaw) * (1 - Math.exp(-5.5 * dt));
               }
 
-              sk.group.position.set(sk.x, Math.sin(elapsed * 5 + sk.scanPhase) * 0.03, sk.z);
+              const skMoving = !(sk.pauseTimer > 0 && !sk.lurePos) && dist >= 0.35;
+              sk.group.position.set(sk.x, 0, sk.z);
               sk.group.rotation.y = sk.yaw;
+              const sRig = sk.group.userData.rig as ArticulatedCharacterRig | undefined;
+              if (sRig) {
+                animateArticulatedCharacter(sRig, dt, skMoving ? 0.56 : 0, elapsed, 0, false);
+              }
 
               // Cone detection check
               const px = playerX - sk.x;
@@ -1277,6 +1313,12 @@ export function VrindavanHideSeek({
                   fr.hopAge += dt;
                   const t = fr.hopAge / 0.85;
                   fr.group.position.y = Math.sin(t * Math.PI * 2) * 0.25 * (1 - t);
+                } else {
+                  fr.group.position.y = 0;
+                }
+                const fRig = fr.group.userData.rig as ArticulatedCharacterRig | undefined;
+                if (fRig) {
+                  animateArticulatedCharacter(fRig, dt, fr.hopAge < 0.85 ? 0.45 : 0, elapsed + fr.phase, 0, false);
                 }
                 return;
               }
@@ -1302,10 +1344,14 @@ export function VrindavanHideSeek({
           }
         }
       } else {
-        // Gentle idle preview animation
+        // Gentle articulated breathing idle during preview/result screen
         if (playerMesh) {
-          playerMesh.position.set(playerX, Math.sin(elapsed * 2.2) * 0.03, playerZ);
-          playerMesh.rotation.y = Math.PI + Math.sin(elapsed * 0.7) * 0.25;
+          playerMesh.position.set(playerX, 0, playerZ);
+          playerMesh.rotation.y = Math.PI + Math.sin(elapsed * 0.55) * 0.18;
+          const pRig = playerMesh.userData.rig as ArticulatedCharacterRig | undefined;
+          if (pRig) {
+            animateArticulatedCharacter(pRig, dt, 0, elapsed, 0, false);
+          }
         }
       }
 
@@ -1343,30 +1389,15 @@ export function VrindavanHideSeek({
         r.mat.opacity = Math.max(0, (1 - t) * 0.85);
       }
 
-      // Smooth overhead 3/4 camera framing the courtyard & following player gently
-      const zoomDist = currentLvl.halfSize * 1.48;
-      const desiredX = phaseRef.current === 'SETUP' ? Math.sin(elapsed * 0.28) * 2.2 : playerX * 0.28;
-      const desiredZ =
-        (phaseRef.current === 'SETUP' ? zoomDist * 0.92 : zoomDist * 0.88 + playerZ * 0.22);
-      const desiredY = zoomDist * 0.96;
-
-      camPos.x = THREE.MathUtils.damp(camPos.x, desiredX, 4.2, dt);
-      camPos.y = THREE.MathUtils.damp(camPos.y, desiredY, 4.2, dt);
-      camPos.z = THREE.MathUtils.damp(camPos.z, desiredZ, 4.2, dt);
-      camLook.x = THREE.MathUtils.damp(camLook.x, playerX * 0.22, 4.5, dt);
-      camLook.z = THREE.MathUtils.damp(camLook.z, playerZ * 0.16 - 0.5, 4.5, dt);
-
+      // Smooth damped 3D orbit camera with subtle dynamic follow lean + screen shake
+      const leanX = phaseRef.current === 'SETUP' ? Math.sin(elapsed * 0.35) * 0.8 : playerX * 0.18;
+      const leanZ = phaseRef.current === 'SETUP' ? 0 : playerZ * 0.16;
+      camRig.update(dt, playerX * 0.25, 0.55, playerZ * 0.2, leanX, leanZ);
       if (shakeMag > 0.005) {
         shakeMag *= Math.exp(-10 * dt);
-        camera.position.set(
-          camPos.x + (Math.random() - 0.5) * shakeMag,
-          camPos.y + (Math.random() - 0.5) * shakeMag,
-          camPos.z
-        );
-      } else {
-        camera.position.copy(camPos);
+        camera.position.x += (Math.random() - 0.5) * shakeMag;
+        camera.position.y += (Math.random() - 0.5) * shakeMag;
       }
-      camera.lookAt(camLook);
 
       renderer.render(scene, camera);
       frameId = studio.scheduleNext(tick);
@@ -1386,6 +1417,7 @@ export function VrindavanHideSeek({
       viewport.removeEventListener('touchend', onTouchEnd);
       viewport.removeEventListener('touchcancel', cancelInput);
       window.removeEventListener('resize', onResize);
+      camRig.dispose();
       clearDynamicGroups();
       particleGeo.dispose();
       rippleGeo.dispose();
@@ -1468,6 +1500,20 @@ export function VrindavanHideSeek({
       {/* Dedicated Unobstructed 3D Arena Viewport with touch-none & select-none */}
       <div ref={viewportRef} className="relative flex-1 min-h-0 touch-none select-none">
         <div ref={mountRef} className="absolute inset-0 z-0" />
+
+        {/* Reset 3D Camera button */}
+        <button
+          type="button"
+          onClick={() => {
+            playButtonTap();
+            gameApiRef.current?.resetCamera();
+          }}
+          title="Reset camera (right-drag / Q·E / two-finger twist to orbit)"
+          aria-label="Reset camera"
+          className="arcade-btn arcade-btn-ghost absolute top-3 right-3 z-10 flex h-9 w-9 items-center justify-center rounded-lg bg-[#120b2c]/82 text-amber-200/90 hover:text-amber-100"
+        >
+          <Camera className="h-4 w-4" aria-hidden="true" />
+        </button>
 
         {/* Subtle virtual thumb-drag joystick ring */}
         {joyVisual.active && (

@@ -354,7 +354,9 @@ export function disposeThemeGroup(
 
   geometries.forEach((g) => g.dispose());
   materials.forEach((m) => m.dispose());
-  textures.forEach((t) => t.dispose());
+  textures.forEach((t) => {
+    if (!t.userData?.sharedCache) t.dispose();
+  });
 }
 
 // ── Shared micro-helpers for building perimeter props ──────────────────────────

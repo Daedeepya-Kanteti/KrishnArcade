@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { createGuardModel, createMakhanPotModel } from './models';
+import { getSurfaceTextures } from './pbrMaterials';
 
 export type DashThemeId = 'veranda' | 'market' | 'banyan' | 'yamuna';
 
@@ -118,17 +119,22 @@ export const DASH_THEMES: Record<DashThemeId, DashThemeSpec> = {
 export function createBullockCartObstacle(): THREE.Group {
   const group = new THREE.Group();
 
+  const woodTex = getSurfaceTextures('wood');
   const woodDark = new THREE.MeshStandardMaterial({
     color: 0x5c3317,
-    roughness: 0.86,
+    roughness: 0.9,
     metalness: 0.04,
-    flatShading: true,
+    bumpMap: woodTex.bumpMap,
+    bumpScale: 0.032,
+    roughnessMap: woodTex.roughnessMap,
   });
   const woodLight = new THREE.MeshStandardMaterial({
     color: 0x9a5b25,
-    roughness: 0.78,
+    roughness: 0.84,
     metalness: 0.04,
-    flatShading: true,
+    bumpMap: woodTex.bumpMap,
+    bumpScale: 0.028,
+    roughnessMap: woodTex.roughnessMap,
   });
   const ironMat = new THREE.MeshStandardMaterial({
     color: 0x334155,
@@ -237,17 +243,22 @@ export function createBullockCartObstacle(): THREE.Group {
 export function createStackedPotsObstacle(): THREE.Group {
   const group = new THREE.Group();
 
+  const clayTex = getSurfaceTextures('terracotta');
   const clayDark = new THREE.MeshStandardMaterial({
     color: 0xb83c0c,
-    roughness: 0.72,
-    metalness: 0.05,
-    flatShading: true,
+    roughness: 0.82,
+    metalness: 0.04,
+    bumpMap: clayTex.bumpMap,
+    bumpScale: 0.028,
+    roughnessMap: clayTex.roughnessMap,
   });
   const clayBright = new THREE.MeshStandardMaterial({
     color: 0xea580c,
-    roughness: 0.62,
-    metalness: 0.08,
-    flatShading: true,
+    roughness: 0.76,
+    metalness: 0.06,
+    bumpMap: clayTex.bumpMap,
+    bumpScale: 0.026,
+    roughnessMap: clayTex.roughnessMap,
   });
   const goldMat = new THREE.MeshStandardMaterial({
     color: 0xfcd34d,

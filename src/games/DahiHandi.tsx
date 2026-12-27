@@ -18,6 +18,8 @@ import {
   disposeObject3D,
 } from '../three/sceneUtils';
 import { createHandiPotModel, createKrishnaModel } from '../three/models';
+import { getSurfaceTextures } from '../three/pbrMaterials';
+import { animateArticulatedCharacter, ArticulatedCharacterRig } from '../three/humanCharacter';
 import {
   playButtonTap,
   playCaughtSound,
@@ -101,22 +103,33 @@ interface BurstPiece {
 
 function buildGovindaTierGroup(width: number, height: number, colorHex: number, isPerfect = false): THREE.Group {
   const g = new THREE.Group();
+  const fabric = getSurfaceTextures('fabric');
 
   const blockMat = new THREE.MeshStandardMaterial({
     color: colorHex,
-    roughness: 0.62,
-    metalness: 0.1,
+    roughness: 0.88,
+    metalness: 0.04,
+    bumpMap: fabric.bumpMap,
+    bumpScale: 0.022,
+    roughnessMap: fabric.roughnessMap,
     emissive: isPerfect ? 0xf59e0b : 0x000000,
-    emissiveIntensity: isPerfect ? 0.48 : 0,
-    flatShading: true,
+    emissiveIntensity: isPerfect ? 0.42 : 0,
   });
   const trimMat = new THREE.MeshStandardMaterial({
-    color: 0xfcd34d,
+    color: 0xd9a845,
     roughness: 0.28,
-    metalness: 0.78,
+    metalness: 0.82,
     emissive: isPerfect ? 0xd97706 : 0x000000,
-    emissiveIntensity: isPerfect ? 0.35 : 0,
-    flatShading: true,
+    emissiveIntensity: isPerfect ? 0.32 : 0,
+  });
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: 0xc99671,
+    roughness: 0.72,
+    metalness: 0.0,
+  });
+  const hairMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1722,
+    roughness: 0.92,
   });
 
   const block = new THREE.Mesh(new THREE.BoxGeometry(width, height * 0.72, TIER_D), blockMat);
@@ -130,17 +143,29 @@ function buildGovindaTierGroup(width: number, height: number, colorHex: number, 
   g.add(trim);
 
   const headCount = Math.max(1, Math.min(7, Math.floor(width / 0.68)));
-  const headMat = new THREE.MeshStandardMaterial({
-    color: 0xfde68a,
-    roughness: 0.62,
-    flatShading: true,
-  });
   for (let i = 0; i < headCount; i++) {
     const frac = headCount === 1 ? 0 : (i / (headCount - 1) - 0.5) * (width - 0.52);
-    const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.145, 0), headMat);
-    head.position.set(frac, height * 0.88, 0.12);
+    // Subtle shoulder collar + neck + sculpted head silhouette
+    const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.23, 0.14, 10), blockMat);
+    shoulder.position.set(frac, height * 0.78, 0.08);
+    g.add(shoulder);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.08, 8), skinMat);
+    neck.position.set(frac, height * 0.85, 0.1);
+    g.add(neck);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), skinMat);
+    head.scale.set(0.92, 1.08, 1.0);
+    head.position.set(frac, height * 0.97, 0.11);
     head.castShadow = true;
     g.add(head);
+
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.118, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.54),
+      hairMat
+    );
+    cap.position.set(frac, height * 0.98, 0.095);
+    g.add(cap);
   }
 
   return g;
@@ -801,6 +826,13 @@ export function DahiHandi({
         handi.lowerHalf.position.x += dt * 2.1;
         handi.lowerHalf.position.y += (1.2 - smashTimer * 5.6) * dt;
         handi.lowerHalf.rotation.z -= dt * 3.8;
+      }
+
+      if (krishnaVictoryObj) {
+        const vRig = krishnaVictoryObj.userData.rig as ArticulatedCharacterRig | undefined;
+        if (vRig) {
+          animateArticulatedCharacter(vRig, dt, 0.38, elapsed, 0, false);
+        }
       }
 
       if (phaseRef.current === 'PLAYING' && activeGroup) {

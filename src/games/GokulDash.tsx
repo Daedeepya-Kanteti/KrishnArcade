@@ -24,6 +24,7 @@ import {
   createTwinklingStars,
 } from '../three/sceneUtils';
 import { createKrishnaModel } from '../three/models';
+import { animateArticulatedCharacter, ArticulatedCharacterRig } from '../three/humanCharacter';
 import {
   createBullockCartObstacle,
   createDashMakhanPot,
@@ -160,7 +161,9 @@ function disposeGroupPreserveTextures(
 
   geometries.forEach((g) => g.dispose());
   materials.forEach((m) => m.dispose());
-  textures.forEach((t) => t.dispose());
+  textures.forEach((t) => {
+    if (!t.userData?.sharedCache) t.dispose();
+  });
 }
 
 interface GokulDashProps {
@@ -898,10 +901,20 @@ export function GokulDash({
       playerPivot.scale.y = THREE.MathUtils.damp(playerPivot.scale.y, 1, 14, dt);
       playerPivot.scale.z = THREE.MathUtils.damp(playerPivot.scale.z, 1, 14, dt);
 
-      const runBob = activePlay && playerY <= 0.02 ? Math.abs(Math.sin(elapsed * (runSpeed * 0.72))) * 0.14 : Math.sin(elapsed * 3) * 0.05;
-      playerPivot.position.set(playerX, playerY + runBob, PLAYER_Z);
+      const kRig = krishnaModel.userData.rig as ArticulatedCharacterRig | undefined;
+      if (kRig) {
+        animateArticulatedCharacter(
+          kRig,
+          dt,
+          activePlay ? (playerY > 0.1 ? 1.35 : 1.15) : 0.42,
+          elapsed,
+          -vxEst * 0.05,
+          false
+        );
+      }
+      playerPivot.position.set(playerX, playerY, PLAYER_Z);
       playerPivot.rotation.z = THREE.MathUtils.clamp(-vxEst * 0.032, -0.32, 0.32);
-      playerPivot.rotation.x = activePlay ? 0.16 : 0;
+      playerPivot.rotation.x = activePlay ? 0.08 : 0;
 
       // Shadow scales slightly softer when jumping high
       playerShadow.position.x = playerX;
@@ -1025,7 +1038,17 @@ export function GokulDash({
           o.mesh.position.z = o.z;
 
           if (o.kind === 'guard') {
-            o.mesh.position.y = Math.abs(Math.sin(elapsed * 5.2 + o.patrolPhase)) * 0.08;
+            const gRig = o.mesh.userData.rig as ArticulatedCharacterRig | undefined;
+            if (gRig) {
+              animateArticulatedCharacter(
+                gRig,
+                dt,
+                o.patrolTargetLane !== undefined ? 0.72 : 0.18,
+                elapsed + o.patrolPhase,
+                0,
+                false
+              );
+            }
             if (o.patrolTargetLane !== undefined) {
               const t = 0.5 + 0.5 * Math.sin(elapsed * o.patrolSpeed + o.patrolPhase);
               o.x = THREE.MathUtils.lerp(LANE_X[o.lane], LANE_X[o.patrolTargetLane], t);

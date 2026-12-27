@@ -6,7 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { Play, Trophy, X } from 'lucide-react';
+import { Camera, Play, Trophy, X } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelGridEntry, LevelSelectModal } from '../components/LevelSelectModal';
 import {
@@ -16,6 +16,9 @@ import {
   createTwinklingStars,
 } from '../three/sceneUtils';
 import { createKrishnaModel } from '../three/models';
+import { createOrbitCameraRig } from '../three/cameraRig';
+import { setupThreePointFestivalLights } from '../three/pbrMaterials';
+import { animateArticulatedCharacter, ArticulatedCharacterRig } from '../three/humanCharacter';
 import {
   createGoldenFluteNote,
   createKaliyaHeadModel,
@@ -197,6 +200,7 @@ export function KaliyaDodge({
   const gameApiRef = useRef<{
     loadLevel: (idx: number, autoPlay: boolean, resetScore: boolean) => void;
     hopDirection: (dx: number, dz: number) => void;
+    resetCamera: () => void;
   } | null>(null);
 
   const flashCallout = useCallback((text: string, tone: 'gold' | 'teal' | 'red' = 'gold') => {
@@ -240,10 +244,13 @@ export function KaliyaDodge({
       0.1,
       90
     );
-    const baseCamPos = new THREE.Vector3(0, 8.6, 8.8);
-    const lookTarget = new THREE.Vector3(0, 0.2, -0.4);
-    camera.position.copy(baseCamPos);
-    camera.lookAt(lookTarget);
+    const camRig = createOrbitCameraRig(camera, container, {
+      defaultTheta: 0,
+      defaultPhi: 0.78,
+      defaultRadius: 13.5,
+      minRadius: 8,
+      maxRadius: 21,
+    });
 
     let composer: EffectComposer | null = null;
     let bloomPass: UnrealBloomPass | null = null;
@@ -270,30 +277,8 @@ export function KaliyaDodge({
 
     const glowTex = createGlowSpriteTexture();
 
-    // Lighting rig: cool moonlight + warm river lantern golden accents
-    const hemi = new THREE.HemisphereLight(0x7aa7ff, 0x0d2b40, 0.62);
-    scene.add(hemi);
-
-    const moonLight = new THREE.DirectionalLight(0xdcebff, 1.5);
-    moonLight.position.set(-5, 14, -7);
-    if (!isSoftwareGl) {
-      moonLight.castShadow = true;
-      moonLight.shadow.mapSize.width = 1024;
-      moonLight.shadow.mapSize.height = 1024;
-      moonLight.shadow.camera.near = 2;
-      moonLight.shadow.camera.far = 36;
-      moonLight.shadow.camera.left = -8;
-      moonLight.shadow.camera.right = 8;
-      moonLight.shadow.camera.top = 8;
-      moonLight.shadow.camera.bottom = -8;
-      moonLight.shadow.bias = -0.0005;
-      moonLight.shadow.normalBias = 0.025;
-    }
-    scene.add(moonLight);
-
-    const rimLight = new THREE.DirectionalLight(0x2dd4bf, 0.72);
-    rimLight.position.set(8, 5, 7);
-    scene.add(rimLight);
+    // Dramatic three-point festival lighting + warm center lantern glow
+    setupThreePointFestivalLights(scene, isSoftwareGl, 9);
 
     const centerWarm = new THREE.PointLight(0xffb74d, 5.2, 18, 1.5);
     centerWarm.position.set(0, 3.8, 0);
@@ -655,7 +640,7 @@ export function KaliyaDodge({
       spawnRipple(pos.x, pos.z, 0xfcd34d, 0.4, 1.85, 0.55);
     };
 
-    gameApiRef.current = { loadLevel, hopDirection };
+    gameApiRef.current = { loadLevel, hopDirection, resetCamera: () => camRig.reset() };
     loadLevel(levelIdxRef.current, false, true);
 
     // Swipe anywhere OR quick-tap adjacent lotus pads (early-fire pointermove + touch fallback)
@@ -716,23 +701,42 @@ export function KaliyaDodge({
     };
 
     const onPointerDown = (e: PointerEvent) => {
+      if (e.button === 2 || camRig.isTwoFingerActive()) return;
       if ((e.target as Element | null)?.closest?.('button')) return;
       if (!gestureActive) beginGesture(e.clientX, e.clientY);
     };
-    const onPointerMove = (e: PointerEvent) => moveGesture(e.clientX, e.clientY);
+    const onPointerMove = (e: PointerEvent) => {
+      if (camRig.isTwoFingerActive()) {
+        cancelGesture();
+        return;
+      }
+      moveGesture(e.clientX, e.clientY);
+    };
     const onPointerUp = (e: PointerEvent) => endGesture(e.clientX, e.clientY);
     const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length >= 2 || camRig.isTwoFingerActive()) {
+        cancelGesture();
+        return;
+      }
       if ((e.target as Element | null)?.closest?.('button')) return;
       const t = e.touches[0];
       if (t && !gestureActive) beginGesture(t.clientX, t.clientY);
     };
     const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length >= 2 || camRig.isTwoFingerActive()) {
+        cancelGesture();
+        return;
+      }
       if (!gestureActive) return;
       e.preventDefault();
       const t = e.touches[0];
       if (t) moveGesture(t.clientX, t.clientY);
     };
     const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length > 0 || camRig.isTwoFingerActive()) {
+        cancelGesture();
+        return;
+      }
       const t = e.changedTouches[0];
       if (t) endGesture(t.clientX, t.clientY);
       else cancelGesture();
@@ -793,7 +797,8 @@ export function KaliyaDodge({
         l.intensity = 3.6 + Math.sin(elapsed * 4.2 + i * 2) * 0.55;
       });
 
-      // Animate Krishna hop arc or calm idle bob
+      // Animate Krishna hop arc or calm articulated breathing idle
+      const kRig = krishna.userData.rig as ArticulatedCharacterRig | undefined;
       if (hopAnim) {
         hopAnim.elapsed += dt;
         const t = Math.min(1, hopAnim.elapsed / hopAnim.duration);
@@ -805,11 +810,13 @@ export function KaliyaDodge({
           0.14 + arcY,
           THREE.MathUtils.lerp(from.z, to.z, t)
         );
+        if (kRig) animateArticulatedCharacter(kRig, dt, 1.25, elapsed, 0, false);
         if (t >= 1) hopAnim = null;
       } else {
         const pos = PAD_POSITIONS[currentPad];
         const padY = padVisuals[currentPad]?.group.position.y ?? 0;
         krishna.position.set(pos.x, 0.14 + padY, pos.z);
+        if (kRig) animateArticulatedCharacter(kRig, dt, 0, elapsed, 0, false);
       }
 
       // Spin golden flute note if active
@@ -977,18 +984,13 @@ export function KaliyaDodge({
         (pt.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - pt.life / pt.maxLife);
       }
 
-      // Micro screen shake
+      // Smooth damped 3D orbit camera gently leaning toward Krishna + micro shake
+      camRig.update(dt, 0, 0.25, -0.35, krishna.position.x * 0.18, krishna.position.z * 0.18);
       if (shakeMag > 0.005) {
         shakeMag *= Math.exp(-10 * dt);
-        camera.position.set(
-          baseCamPos.x + (Math.random() - 0.5) * shakeMag,
-          baseCamPos.y + (Math.random() - 0.5) * shakeMag,
-          baseCamPos.z
-        );
-      } else {
-        camera.position.copy(baseCamPos);
+        camera.position.x += (Math.random() - 0.5) * shakeMag;
+        camera.position.y += (Math.random() - 0.5) * shakeMag;
       }
-      camera.lookAt(lookTarget);
 
       if (composer) composer.render();
       else renderer.render(scene, camera);
@@ -1009,6 +1011,7 @@ export function KaliyaDodge({
       container.removeEventListener('touchend', onTouchEnd);
       container.removeEventListener('touchcancel', cancelGesture);
       window.removeEventListener('resize', onResize);
+      camRig.dispose();
       rippleGeo.dispose();
       particleGeo.dispose();
       if (composer) composer.dispose();
@@ -1079,6 +1082,20 @@ export function KaliyaDodge({
       {/* Unobstructed 3D Yamuna River Arena */}
       <div className="relative flex-1 min-h-0 touch-none select-none">
         <div ref={mountRef} className="absolute inset-0 z-0" />
+
+        {/* Reset 3D Camera button */}
+        <button
+          type="button"
+          onClick={() => {
+            playButtonTap();
+            gameApiRef.current?.resetCamera();
+          }}
+          title="Reset camera (right-drag / Q·E / two-finger twist to orbit)"
+          aria-label="Reset camera"
+          className="arcade-btn arcade-btn-ghost absolute top-3 right-3 z-10 flex h-9 w-9 items-center justify-center rounded-lg bg-[#0d1730]/82 text-amber-200/90 hover:text-amber-100"
+        >
+          <Camera className="h-4 w-4" aria-hidden="true" />
+        </button>
 
         {/* Brief red flash on serpent strike */}
         {hitFlashKey > 0 && (

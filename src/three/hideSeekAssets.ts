@@ -2,6 +2,8 @@
 // for Vrindavan Hide & Seek 3D — zero external asset dependencies.
 
 import * as THREE from 'three';
+import { createArticulatedCharacter } from './humanCharacter';
+import { getSurfaceTextures } from './pbrMaterials';
 
 export type CharacterId =
   | 'krishna'
@@ -613,207 +615,14 @@ export function createThemedFloorTexture(lvl: HideSeekLevel): THREE.CanvasTextur
   return tex;
 }
 
-/** Builds a distinctive low-poly composite character model grounded at y=0. */
+/** Builds a grounded, realistic human-proportioned articulated character model. */
 export function buildCharacterMesh(charId: CharacterId): THREE.Group {
-  const def = CHARACTERS.find((c) => c.id === charId) ?? CHARACTERS[0];
-  const group = new THREE.Group();
-
-  const skinMat = new THREE.MeshStandardMaterial({
-    color: def.skinHex,
-    roughness: 0.62,
-    metalness: 0.04,
-    flatShading: true,
-  });
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: def.bodyHex,
-    roughness: 0.58,
-    metalness: 0.08,
-    flatShading: true,
-  });
-  const trimMat = new THREE.MeshStandardMaterial({
-    color: def.trimHex,
-    roughness: 0.35,
-    metalness: 0.45,
-    flatShading: true,
-  });
-  const hairMat = new THREE.MeshStandardMaterial({
-    color: def.hairHex,
-    roughness: 0.85,
-    metalness: 0.02,
-    flatShading: true,
-  });
-  const goldMat = new THREE.MeshStandardMaterial({
-    color: 0xfcd34d,
-    roughness: 0.28,
-    metalness: 0.72,
-    flatShading: true,
-  });
-
-  const isSturdy = def.id === 'balaram';
-  const bodyScale = isSturdy ? 1.12 : 1.0;
-
-  // Soft grounded contact shadow
-  const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.46 * bodyScale, 16),
-    new THREE.MeshBasicMaterial({
-      color: 0x05030d,
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false,
-    })
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.02;
-  group.add(shadow);
-
-  // Lower garment: flared lehenga/saree for Radha & Subhadra, dhoti cylinder for boys
-  const skirt =
-    def.id === 'radha' || def.id === 'subhadra'
-      ? new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.72, 8), bodyMat)
-      : new THREE.Mesh(
-          new THREE.CylinderGeometry(0.24 * bodyScale, 0.33 * bodyScale, 0.62, 7),
-          bodyMat
-        );
-  skirt.position.y = def.id === 'radha' || def.id === 'subhadra' ? 0.36 : 0.31;
-  skirt.castShadow = true;
-  group.add(skirt);
-
-  // Waist trim sash
-  const sash = new THREE.Mesh(
-    new THREE.TorusGeometry(0.25 * bodyScale, 0.055, 6, 12),
-    trimMat
-  );
-  sash.rotation.x = Math.PI / 2;
-  sash.position.y = 0.56;
-  group.add(sash);
-
-  // Torso
-  const torso = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22 * bodyScale, 0.26 * bodyScale, 0.42, 7),
-    def.id === 'radha' || def.id === 'subhadra' ? trimMat : skinMat
-  );
-  torso.position.y = 0.76;
-  torso.castShadow = true;
-  group.add(torso);
-
-  // Shoulder drape / stole
-  const stole = new THREE.Mesh(
-    new THREE.BoxGeometry(0.56 * bodyScale, 0.14, 0.28),
-    def.id === 'krishna' ? trimMat : bodyMat
-  );
-  stole.position.y = 0.89;
-  stole.rotation.z = 0.14;
-  group.add(stole);
-
-  // Head
-  const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.26, 0), skinMat);
-  head.position.y = 1.18;
-  head.castShadow = true;
-  group.add(head);
-
-  // Eyes facing +Z
-  const eyeGeo = new THREE.SphereGeometry(0.032, 6, 6);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-  const lEye = new THREE.Mesh(eyeGeo, eyeMat);
-  lEye.position.set(-0.085, 1.2, 0.22);
-  const rEye = new THREE.Mesh(eyeGeo, eyeMat);
-  rEye.position.set(0.085, 1.2, 0.22);
-  group.add(lEye, rEye);
-
-  // Hair cap
-  const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.27, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58),
-    hairMat
-  );
-  hair.position.set(0, 1.21, -0.02);
-  group.add(hair);
-
-  // Character-specific signature accessories
-  if (def.id === 'krishna') {
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.18, 6), goldMat);
-    crown.position.y = 1.48;
-    group.add(crown);
-
-    const feather = new THREE.Mesh(
-      new THREE.ConeGeometry(0.09, 0.42, 5),
-      new THREE.MeshStandardMaterial({
-        color: 0x2dd4bf,
-        emissive: 0x14b8a6,
-        emissiveIntensity: 1.5,
-        roughness: 0.3,
-        flatShading: true,
-      })
-    );
-    feather.position.set(0.1, 1.72, -0.02);
-    feather.rotation.z = -0.35;
-    group.add(feather);
-  } else if (def.id === 'radha') {
-    // Jasmine garland & dupatta veil arc
-    const garland = new THREE.Mesh(
-      new THREE.TorusGeometry(0.19, 0.042, 6, 12),
-      new THREE.MeshStandardMaterial({
-        color: 0xfffbeb,
-        emissive: 0xfde68a,
-        emissiveIntensity: 0.35,
-        roughness: 0.7,
-      })
-    );
-    garland.rotation.x = Math.PI / 2 - 0.18;
-    garland.position.set(0, 1.33, -0.04);
-    group.add(garland);
-
-    const veil = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.56, 6), bodyMat);
-    veil.position.set(0, 1.15, -0.18);
-    veil.rotation.x = -0.4;
-    group.add(veil);
-  } else if (def.id === 'balaram') {
-    // Sturdy golden crown + small mace on back
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.24, 0.2, 6), goldMat);
-    crown.position.y = 1.49;
-    group.add(crown);
-    const maceStick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), goldMat);
-    maceStick.position.set(0.32, 0.96, -0.18);
-    maceStick.rotation.z = -0.25;
-    group.add(maceStick);
-    const maceHead = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), goldMat);
-    maceHead.position.set(0.41, 1.3, -0.18);
-    group.add(maceHead);
-  } else if (def.id === 'subhadra') {
-    // Braided hair down back with golden tie
-    const braid = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.045, 0.62, 6), hairMat);
-    braid.position.set(0, 0.94, -0.27);
-    braid.rotation.x = 0.18;
-    group.add(braid);
-    const tie = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), goldMat);
-    tie.position.set(0, 0.66, -0.32);
-    group.add(tie);
-  } else if (def.id === 'sudama') {
-    // Humble top-knot & tiny cloth pouch
-    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), hairMat);
-    knot.position.set(0, 1.46, -0.06);
-    group.add(knot);
-    const pouch = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.13, 0),
-      new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.9, flatShading: true })
-    );
-    pouch.position.set(0.28, 0.62, 0.08);
-    group.add(pouch);
-  } else if (def.id === 'madhumangal') {
-    // Bright marigold turban & pebble satchel
-    const turban = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.1, 6, 10), trimMat);
-    turban.rotation.x = Math.PI / 2;
-    turban.position.y = 1.38;
-    group.add(turban);
-    const plume = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 5), bodyMat);
-    plume.position.set(-0.18, 1.54, 0.04);
-    plume.rotation.z = 0.4;
-    group.add(plume);
-  }
-
-  return group;
+  const rig = createArticulatedCharacter(charId, { scale: 0.92 });
+  rig.root.userData.rig = rig;
+  return rig.root;
 }
 
-/** Builds a seeker character (Yashoda / Gopi) with glowing brass hand lantern & floor vision cone. */
+/** Builds an articulated seeker character (Yashoda / Gopi) with glowing brass hand lantern & floor vision cone. */
 export function buildSeekerMesh(
   variant: number,
   range: number,
@@ -823,98 +632,27 @@ export function buildSeekerMesh(
   coneMat: THREE.MeshBasicMaterial;
   lanternLight: THREE.PointLight;
 } {
-  const group = new THREE.Group();
-  const sariColor = variant === 0 ? 0xbe123c : 0x7e22ce;
-  const trimColor = variant === 0 ? 0xfcd34d : 0x5eead4;
-
-  const sariMat = new THREE.MeshStandardMaterial({
-    color: sariColor,
-    roughness: 0.56,
-    metalness: 0.12,
-    flatShading: true,
+  const rig = createArticulatedCharacter(variant === 0 ? 'yashoda' : 'gopi', {
+    scale: 0.96,
+    withLantern: true,
   });
-  const trimMat = new THREE.MeshStandardMaterial({
-    color: trimColor,
-    roughness: 0.34,
-    metalness: 0.52,
-    flatShading: true,
-  });
-  const skinMat = new THREE.MeshStandardMaterial({
-    color: 0xf4c9a1,
-    roughness: 0.62,
-    flatShading: true,
-  });
-  const hairMat = new THREE.MeshStandardMaterial({
-    color: 0x1e1b4b,
-    roughness: 0.85,
-    flatShading: true,
-  });
+  const group = rig.root;
+  group.userData.rig = rig;
 
-  // Base skirt
-  const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.92, 8), sariMat);
-  skirt.position.y = 0.46;
-  skirt.castShadow = true;
-  group.add(skirt);
-
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.055, 6, 12), trimMat);
-  belt.rotation.x = Math.PI / 2;
-  belt.position.y = 0.72;
-  group.add(belt);
-
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.44, 7), sariMat);
-  torso.position.y = 0.96;
-  torso.castShadow = true;
-  group.add(torso);
-
-  const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.27, 0), skinMat);
-  head.position.y = 1.38;
-  head.castShadow = true;
-  group.add(head);
-
-  const bun = new THREE.Mesh(new THREE.SphereGeometry(0.15, 7, 6), hairMat);
-  bun.position.set(0, 1.5, -0.22);
-  group.add(bun);
-
-  const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.28, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55),
-    hairMat
-  );
-  hair.position.set(0, 1.42, -0.02);
-  group.add(hair);
-
-  // Brass hand lantern extended forward (+Z)
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.36, 5), sariMat);
-  arm.position.set(0.26, 0.96, 0.22);
-  arm.rotation.x = Math.PI / 2.2;
-  group.add(arm);
-
-  const lantern = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.16, 0),
-    new THREE.MeshStandardMaterial({
-      color: 0xfff8dc,
-      emissive: 0xffb74d,
-      emissiveIntensity: 2.5,
-      roughness: 0.2,
-    })
-  );
-  lantern.position.set(0.28, 0.92, 0.46);
-  group.add(lantern);
-
-  const lanternLight = new THREE.PointLight(0xffb74d, 3.2, 8.5, 1.6);
-  lanternLight.position.set(0.28, 1.15, 0.56);
+  const lanternLight = new THREE.PointLight(0xffb74d, 3.4, 9.0, 1.5);
+  lanternLight.position.set(0.28, 1.25, 0.56);
   group.add(lanternLight);
 
   // Floor-projected lantern vision cone along +Z
   const coneShape = new THREE.Shape();
   coneShape.moveTo(0, 0);
-  const segs = 16;
+  const segs = 18;
   for (let i = 0; i <= segs; i++) {
     const a = -halfAngle + (i / segs) * (halfAngle * 2);
     coneShape.lineTo(Math.sin(a) * range, Math.cos(a) * range);
   }
   coneShape.closePath();
   const coneGeo = new THREE.ShapeGeometry(coneShape);
-  // Rotate from XY to XZ so +Y maps to +Z
   coneGeo.rotateX(Math.PI / 2);
   const coneMat = new THREE.MeshBasicMaterial({
     color: 0xf59e0b,
@@ -936,7 +674,7 @@ export function buildSeekerMesh(
   const rimGeo = new THREE.BufferGeometry().setFromPoints(rimPts);
   const rimLine = new THREE.Line(
     rimGeo,
-    new THREE.LineBasicMaterial({ color: 0xfcd34d, transparent: true, opacity: 0.65 })
+    new THREE.LineBasicMaterial({ color: 0xfcd34d, transparent: true, opacity: 0.6 })
   );
   group.add(rimLine);
 
@@ -997,31 +735,37 @@ export function buildHideSpotMesh(spec: HideSpotSpec, themeAccent: number): THRE
       g.add(f);
     });
   } else if (spec.kind === 'pillar') {
+    const sand = getSurfaceTextures('sandstone');
+    const stone = getSurfaceTextures('stone');
     const stoneMat = new THREE.MeshStandardMaterial({
-      color: 0xb4794a,
-      roughness: 0.82,
-      metalness: 0.05,
-      flatShading: true,
+      color: 0xa87c55,
+      roughness: 0.88,
+      metalness: 0.03,
+      bumpMap: sand.bumpMap,
+      bumpScale: 0.036,
+      roughnessMap: sand.roughnessMap,
     });
     const trimMat = new THREE.MeshStandardMaterial({
-      color: 0xd97706,
-      roughness: 0.48,
-      metalness: 0.35,
-      flatShading: true,
+      color: 0x996538,
+      roughness: 0.82,
+      metalness: 0.08,
+      bumpMap: stone.bumpMap,
+      bumpScale: 0.028,
+      roughnessMap: stone.roughnessMap,
     });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.28, 1.16), stoneMat);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.28, 1.16), trimMat);
     base.position.y = 0.14;
     base.castShadow = true;
     base.receiveShadow = true;
     g.add(base);
 
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 2.25, 6), stoneMat);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 2.25, 12), stoneMat);
     shaft.position.y = 1.4;
     shaft.castShadow = true;
     shaft.receiveShadow = true;
     g.add(shaft);
 
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.16, 6), trimMat);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.16, 12), trimMat);
     ring.position.y = 1.5;
     g.add(ring);
 
@@ -1030,50 +774,57 @@ export function buildHideSpotMesh(spec: HideSpotSpec, themeAccent: number): THRE
     cap.castShadow = true;
     g.add(cap);
   } else if (spec.kind === 'pot') {
+    const clay = getSurfaceTextures('terracotta');
     const clayMat = new THREE.MeshStandardMaterial({
-      color: 0xb45309,
-      roughness: 0.72,
-      metalness: 0.06,
-      flatShading: true,
+      color: 0x9e431f,
+      roughness: 0.82,
+      metalness: 0.03,
+      bumpMap: clay.bumpMap,
+      bumpScale: 0.035,
+      roughnessMap: clay.roughnessMap,
     });
     const rimMat = new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      roughness: 0.4,
-      metalness: 0.38,
-      flatShading: true,
+      color: 0xd19c38,
+      roughness: 0.3,
+      metalness: 0.8,
     });
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), clayMat);
-    body.scale.set(1, 1.08, 1);
-    body.position.y = 0.62;
+    const pts = [
+      new THREE.Vector2(0, 0),
+      new THREE.Vector2(0.32, 0.03),
+      new THREE.Vector2(0.62, 0.45),
+      new THREE.Vector2(0.56, 0.92),
+      new THREE.Vector2(0.32, 1.18),
+      new THREE.Vector2(0.38, 1.38),
+    ];
+    const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 18), clayMat);
     body.castShadow = true;
     body.receiveShadow = true;
     g.add(body);
 
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.28, 10), clayMat);
-    neck.position.y = 1.24;
-    g.add(neck);
-
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.06, 6, 12), rimMat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.052, 8, 18), rimMat);
     rim.rotation.x = Math.PI / 2;
     rim.position.y = 1.38;
     g.add(rim);
 
-    // Decorative gold belly band
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.035, 6, 12), rimMat);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.032, 6, 18), rimMat);
     band.rotation.x = Math.PI / 2;
     band.position.y = 0.72;
     g.add(band);
   } else {
-    // Stacked wooden crates
+    // Stacked aged wooden crates with PBR wood grain bump/roughness
+    const wood = getSurfaceTextures('wood');
     const woodMat = new THREE.MeshStandardMaterial({
-      color: 0x7c4a24,
-      roughness: 0.86,
-      flatShading: true,
+      color: 0x704525,
+      roughness: 0.9,
+      metalness: 0.02,
+      bumpMap: wood.bumpMap,
+      bumpScale: 0.035,
+      roughnessMap: wood.roughnessMap,
     });
     const strapMat = new THREE.MeshStandardMaterial({
-      color: 0x452612,
-      roughness: 0.7,
-      metalness: 0.2,
+      color: 0x3b2c20,
+      roughness: 0.55,
+      metalness: 0.45,
     });
     const box1 = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.92, 1.06), woodMat);
     box1.position.y = 0.46;
@@ -1081,7 +832,7 @@ export function buildHideSpotMesh(spec: HideSpotSpec, themeAccent: number): THRE
     box1.receiveShadow = true;
     g.add(box1);
 
-    const strap = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.14, 1.1), strapMat);
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.12, 1.1), strapMat);
     strap.position.y = 0.48;
     g.add(strap);
 

@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Camera,
   Clock,
   RotateCcw,
   Trophy,
@@ -40,6 +41,8 @@ import {
   getLevelTheme,
   ThemeAnimItem,
 } from '../three/makhanThemes';
+import { createOrbitCameraRig } from '../three/cameraRig';
+import { animateArticulatedCharacter, ArticulatedCharacterRig } from '../three/humanCharacter';
 import {
   playButtonTap,
   playCaughtSound,
@@ -554,6 +557,7 @@ export function MakhanChor({
     syncVision: () => void;
     spawnBurst: (gx: number, gy: number, count: number, colorHex: number) => void;
     syncGuards: () => void;
+    resetCamera: () => void;
   } | null>(null);
 
   const clearAutoTimers = useCallback(() => {
@@ -866,9 +870,17 @@ export function MakhanChor({
     scene.environmentIntensity = 0.24;
 
     const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-    const baseCamOffset = new THREE.Vector3(0, 6.4, 9.6);
-    const baseLookTarget = new THREE.Vector3(0, 0.22, -0.25);
-    const followOffset = new THREE.Vector3(0, 0, 0);
+    const initAspect = Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight);
+    const initPull = initAspect < 1.2 ? 1.2 / Math.max(0.58, initAspect) : 1.0;
+
+    // Damped spherical 3D orbit/pinch-zoom camera (right-click drag / Q-E / scroll / 2-finger twist)
+    const camRig = createOrbitCameraRig(camera, container, {
+      defaultTheta: 0.36,
+      defaultPhi: 0.84,
+      defaultRadius: 11.4 * initPull,
+      minRadius: 6.8,
+      maxRadius: 21,
+    });
 
     // Optional hardware-WebGL bloom pass for radiant lanterns, diyas, feather & butter pot
     let composer: EffectComposer | null = null;
@@ -894,13 +906,6 @@ export function MakhanChor({
       if (bloomPass) {
         bloomPass.resolution.set(w, h);
       }
-      const aspect = w / h;
-      // Heroic 3/4 isometric elevation, gracefully pulling back on narrow screens
-      const pull = aspect < 1.2 ? 1.2 / Math.max(0.58, aspect) : 1.0;
-      baseCamOffset.set(0, 6.45 * pull, 9.85 * pull);
-      baseLookTarget.set(0, 0.2, -0.28);
-      camera.position.copy(baseCamOffset).add(followOffset);
-      camera.lookAt(baseLookTarget.x + followOffset.x, baseLookTarget.y, baseLookTarget.z + followOffset.z);
     };
     updateCameraFit();
 
@@ -1294,7 +1299,6 @@ export function MakhanChor({
       const sw = gridToWorld(lvl.start.x, lvl.start.y);
       krishnaObj.position.set(sw.x, 0.02, sw.z);
       krishnaObj.rotation.y = DIR_YAW.N;
-      followOffset.set(sw.x * 0.24, 0, sw.z * 0.18);
 
       syncGuards();
       syncVision();
@@ -1307,6 +1311,7 @@ export function MakhanChor({
       syncVision,
       spawnBurst,
       syncGuards,
+      resetCamera: () => camRig.reset(),
     };
 
     // Swipe anywhere on courtyard OR quick-tap directly on 3D tiles (early-fire pointermove + touch fallback)
@@ -1384,23 +1389,42 @@ export function MakhanChor({
     };
 
     const onPointerDown = (e: PointerEvent) => {
+      if (e.button === 2 || camRig.isTwoFingerActive()) return;
       if ((e.target as Element | null)?.closest?.('button')) return;
       if (!gestureActive) beginGesture(e.clientX, e.clientY);
     };
-    const onPointerMove = (e: PointerEvent) => moveGesture(e.clientX, e.clientY);
+    const onPointerMove = (e: PointerEvent) => {
+      if (camRig.isTwoFingerActive()) {
+        cancelGesture();
+        return;
+      }
+      moveGesture(e.clientX, e.clientY);
+    };
     const onPointerUp = (e: PointerEvent) => endGesture(e.clientX, e.clientY);
     const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length >= 2 || camRig.isTwoFingerActive()) {
+        cancelGesture();
+        return;
+      }
       if ((e.target as Element | null)?.closest?.('button')) return;
       const t = e.touches[0];
       if (t && !gestureActive) beginGesture(t.clientX, t.clientY);
     };
     const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length >= 2 || camRig.isTwoFingerActive()) {
+        cancelGesture();
+        return;
+      }
       if (!gestureActive) return;
       e.preventDefault();
       const t = e.touches[0];
       if (t) moveGesture(t.clientX, t.clientY);
     };
     const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length > 0 || camRig.isTwoFingerActive()) {
+        cancelGesture();
+        return;
+      }
       const t = e.changedTouches[0];
       if (t) endGesture(t.clientX, t.clientY);
       else cancelGesture();
@@ -1502,7 +1526,20 @@ export function MakhanChor({
       while (dyaw < -Math.PI) dyaw += Math.PI * 2;
       krishnaObj.rotation.y += dyaw * (1 - Math.exp(-14 * dt));
 
-      // Smooth guard turning & distracted halo spin
+      // Grounded articulated walk/idle animation for Krishna
+      const kTargetPos = gridToWorld(krishnaCoordRef.current.x, krishnaCoordRef.current.y);
+      const kGlideDist = Math.hypot(
+        kTargetPos.x - krishnaObj.position.x,
+        kTargetPos.z - krishnaObj.position.z
+      );
+      const kSpeedNorm =
+        recoilRef.current ? 0.9 : hopTimerRef.current > 0 ? 1.0 : Math.min(0.95, kGlideDist * 2.1);
+      const kRig = krishnaObj.userData.rig as ArticulatedCharacterRig | undefined;
+      if (kRig) {
+        animateArticulatedCharacter(kRig, dt, kSpeedNorm, elapsed, dyaw, false);
+      }
+
+      // Smooth guard turning, distracted halo spin & articulated idle breathing
       guardModels.forEach((gm) => {
         let gd = gm.targetYaw - gm.group.rotation.y;
         while (gd > Math.PI) gd -= Math.PI * 2;
@@ -1510,6 +1547,10 @@ export function MakhanChor({
         gm.group.rotation.y += gd * (1 - Math.exp(-10 * dt));
         if (gm.halo.visible) {
           gm.halo.rotation.y = elapsed * 3.2;
+        }
+        const gRig = gm.group.userData.rig as ArticulatedCharacterRig | undefined;
+        if (gRig) {
+          animateArticulatedCharacter(gRig, dt, Math.abs(gd) > 0.08 ? 0.25 : 0, elapsed, gd, false);
         }
       });
 
@@ -1542,29 +1583,21 @@ export function MakhanChor({
         (p.mesh.material as THREE.MeshBasicMaterial).opacity = t;
       }
 
-      // Smooth heroic 3/4 camera gently following Krishna + impact shake
-      followOffset.x = THREE.MathUtils.damp(followOffset.x, krishnaObj.position.x * 0.24, 4.2, dt);
-      followOffset.z = THREE.MathUtils.damp(followOffset.z, krishnaObj.position.z * 0.18, 4.2, dt);
-
-      let shakeX = 0;
-      let shakeY = 0;
+      // Smooth damped 3D orbit camera gently following Krishna + impact shake
+      camRig.update(
+        dt,
+        0,
+        0.22,
+        -0.25,
+        krishnaObj.position.x * 0.24,
+        krishnaObj.position.z * 0.18
+      );
       if (shakeRef.current > 0) {
         shakeRef.current = Math.max(0, shakeRef.current - dt);
         const s = shakeRef.current * 0.42;
-        shakeX = (Math.random() - 0.5) * s;
-        shakeY = (Math.random() - 0.5) * s;
+        camera.position.x += (Math.random() - 0.5) * s;
+        camera.position.y += (Math.random() - 0.5) * s;
       }
-
-      camera.position.set(
-        baseCamOffset.x + followOffset.x + shakeX,
-        baseCamOffset.y + shakeY,
-        baseCamOffset.z + followOffset.z
-      );
-      camera.lookAt(
-        baseLookTarget.x + followOffset.x,
-        baseLookTarget.y,
-        baseLookTarget.z + followOffset.z
-      );
 
       if (composer) {
         composer.render();
@@ -1588,6 +1621,7 @@ export function MakhanChor({
       container.removeEventListener('touchend', onTouchEnd);
       container.removeEventListener('touchcancel', cancelGesture);
       window.removeEventListener('resize', onResize);
+      camRig.dispose();
       particles.forEach((p) => {
         scene.remove(p.mesh);
         (p.mesh.material as THREE.Material).dispose();
@@ -1718,6 +1752,20 @@ export function MakhanChor({
       {/* Dedicated Unobstructed 3D Courtyard Viewport (zero header overlap) */}
       <div className="relative flex-1 min-h-0 touch-none select-none">
         <div ref={mountRef} className="absolute inset-0 z-0" />
+
+        {/* Reset 3D Camera button */}
+        <button
+          type="button"
+          onClick={() => {
+            playButtonTap();
+            sceneApiRef.current?.resetCamera();
+          }}
+          title="Reset camera (right-drag / Q·E / two-finger twist to orbit)"
+          aria-label="Reset camera"
+          className="arcade-btn arcade-btn-ghost absolute top-3 right-3 z-10 flex h-9 w-9 items-center justify-center rounded-lg bg-[#120a2c]/82 text-amber-200/90 hover:text-amber-100"
+        >
+          <Camera className="h-4 w-4" aria-hidden="true" />
+        </button>
 
         {/* Floating Feedback Callout */}
         {callout && (

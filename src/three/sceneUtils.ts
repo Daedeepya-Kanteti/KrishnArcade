@@ -196,7 +196,9 @@ export function disposeObject3D(root: THREE.Object3D): void {
 
   geometries.forEach((g) => g.dispose());
   materials.forEach((m) => m.dispose());
-  textures.forEach((t) => t.dispose());
+  textures.forEach((t) => {
+    if (!t.userData?.sharedCache) t.dispose();
+  });
 }
 
 /** Soft radial glow texture for additive lantern, diya, feather, and butter-pot halos. */
