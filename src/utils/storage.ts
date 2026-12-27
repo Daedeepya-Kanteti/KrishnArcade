@@ -14,6 +14,8 @@ export interface ArcadeStats {
   dahiLevelsCleared: number;
   dahiBestTiers: number;
   dahiBestScore: number;
+  dahiHintsLeft: number;
+  dahiHintUsedLevels: number[];
   gokulLevelsCleared: number;
   gokulBestScore: number;
   matkaLevelsCleared: number;
@@ -29,6 +31,8 @@ const DEFAULT_STATS: ArcadeStats = {
   dahiLevelsCleared: 0,
   dahiBestTiers: 0,
   dahiBestScore: 0,
+  dahiHintsLeft: 3,
+  dahiHintUsedLevels: [],
   gokulLevelsCleared: 0,
   gokulBestScore: 0,
   matkaLevelsCleared: 0,
@@ -41,8 +45,27 @@ function clampLevel(val: unknown): number {
   return Math.max(0, Math.min(10, Math.floor(n)));
 }
 
+function clampHints(val: unknown): number {
+  if (val === undefined || val === null || val === '') return 3;
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 3;
+  return Math.max(0, Math.min(3, Math.floor(n)));
+}
+
+function sanitizeHintLevels(val: unknown): number[] {
+  if (!Array.isArray(val)) return [];
+  const unique = new Set<number>();
+  for (const item of val) {
+    const n = Number(item);
+    if (Number.isInteger(n) && n >= 1 && n <= 10) {
+      unique.add(n);
+    }
+  }
+  return Array.from(unique).sort((a, b) => a - b);
+}
+
 function sanitizeStats(parsed: Partial<ArcadeStats> | null | undefined): ArcadeStats {
-  if (!parsed) return { ...DEFAULT_STATS };
+  if (!parsed) return { ...DEFAULT_STATS, dahiHintUsedLevels: [] };
   return {
     festivalScore: Number.isFinite(parsed.festivalScore) ? Number(parsed.festivalScore) : 0,
     makhanLevelsCleared: clampLevel(parsed.makhanLevelsCleared),
@@ -52,6 +75,8 @@ function sanitizeStats(parsed: Partial<ArcadeStats> | null | undefined): ArcadeS
     dahiLevelsCleared: clampLevel(parsed.dahiLevelsCleared),
     dahiBestTiers: Number.isFinite(parsed.dahiBestTiers) ? Number(parsed.dahiBestTiers) : 0,
     dahiBestScore: Number.isFinite(parsed.dahiBestScore) ? Number(parsed.dahiBestScore) : 0,
+    dahiHintsLeft: clampHints(parsed.dahiHintsLeft),
+    dahiHintUsedLevels: sanitizeHintLevels(parsed.dahiHintUsedLevels),
     gokulLevelsCleared: clampLevel(parsed.gokulLevelsCleared),
     gokulBestScore: Number.isFinite(parsed.gokulBestScore) ? Number(parsed.gokulBestScore) : 0,
     matkaLevelsCleared: clampLevel(parsed.matkaLevelsCleared),

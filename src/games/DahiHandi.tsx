@@ -5,7 +5,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Camera, CheckCircle2, Play, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
+import { Camera, CheckCircle2, Lightbulb, Play, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelSelectModal, LevelGridEntry } from '../components/LevelSelectModal';
 import { createOrbitCameraRig, OrbitCameraRig } from '../three/cameraRig';
@@ -52,6 +52,9 @@ interface DahiHandiProps {
   playerName: string;
   bestScore: number;
   levelsCleared: number;
+  hintsLeft: number;
+  hintUnlockedLevels: number[];
+  onUseHint: (levelNumber: number) => void;
   muted: boolean;
   onToggleMute: () => void;
   onBack: () => void;
@@ -159,6 +162,9 @@ export function DahiHandi({
   playerName,
   bestScore,
   levelsCleared,
+  hintsLeft,
+  hintUnlockedLevels,
+  onUseHint,
   muted,
   onToggleMute,
   onBack,
@@ -181,6 +187,11 @@ export function DahiHandi({
   const [failReason, setFailReason] = useState<string>('');
   const [callout, setCallout] = useState<{ id: number; text: string; tone: 'gold' | 'red' | 'teal' } | null>(null);
   const [shakeClass, setShakeClass] = useState<boolean>(false);
+  const [hiddenHintLevels, setHiddenHintLevels] = useState<number[]>([]);
+
+  useEffect(() => {
+    setHiddenHintLevels([]);
+  }, [playerName]);
 
   const levelIdxRef = useRef(levelIdx);
   const phaseRef = useRef(phase);
@@ -864,6 +875,25 @@ export function DahiHandi({
   const currentLevel = DAHI_LEVELS[levelIdx];
   const selectedFormation = getFormationById(selectedId);
   const targetFormation = getFormationById(currentLevel.correctFormationId);
+  const isHintUnlocked = hintUnlockedLevels.includes(currentLevel.level);
+  const isHintRevealed = isHintUnlocked && !hiddenHintLevels.includes(currentLevel.level);
+  const hintButtonDisabled = !isHintUnlocked && hintsLeft <= 0;
+
+  const handleHintClick = useCallback(() => {
+    if (isHintUnlocked) {
+      playButtonTap();
+      setHiddenHintLevels((prev) =>
+        prev.includes(currentLevel.level)
+          ? prev.filter((lvl) => lvl !== currentLevel.level)
+          : [...prev, currentLevel.level]
+      );
+      return;
+    }
+    if (hintsLeft <= 0) return;
+    playButtonTap();
+    onUseHint(currentLevel.level);
+    setHiddenHintLevels((prev) => prev.filter((lvl) => lvl !== currentLevel.level));
+  }, [currentLevel.level, hintsLeft, isHintUnlocked, onUseHint]);
 
   return (
     <div className={`relative w-full h-screen overflow-hidden bg-[#0e0b22] flex flex-col ${shakeClass ? 'animate-caught-shake' : ''}`}>
@@ -905,15 +935,47 @@ export function DahiHandi({
           <Camera className="h-4 w-4" aria-hidden="true" />
         </button>
 
-        {/* Subtle Level Clue Banner */}
-        <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[min(78vw,460px)] rounded-xl border border-amber-300/30 bg-[#150e2e]/88 px-3.5 py-2 shadow-xl">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-amber-300">
-            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Lv {currentLevel.level}: {currentLevel.title}</span>
+        {/* Level Description & Shared 3-Hint Card */}
+        <div className="pointer-events-auto absolute top-3 left-3 z-10 max-w-[min(80vw,460px)] rounded-xl border border-amber-300/30 bg-[#150e2e]/90 px-3.5 py-2 shadow-xl">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-amber-300 min-w-0">
+              <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Lv {currentLevel.level}: {currentLevel.title}</span>
+            </div>
+            <button
+              type="button"
+              disabled={hintButtonDisabled}
+              onClick={handleHintClick}
+              title={
+                hintButtonDisabled
+                  ? 'No hints left across all 10 levels'
+                  : isHintUnlocked
+                  ? isHintRevealed
+                    ? 'Hide this level’s hint (no hint spent)'
+                    : 'Show this level’s hint (no hint spent)'
+                  : 'Spend 1 of your 3 shared hints to reveal a clue'
+              }
+              className={`shrink-0 inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                hintButtonDisabled
+                  ? 'cursor-not-allowed border-white/10 bg-white/5 text-cream-muted/50'
+                  : isHintRevealed
+                  ? 'border-amber-300/70 bg-amber-400/20 text-amber-100 hover:bg-amber-400/30'
+                  : 'border-amber-300/40 bg-amber-500/10 text-amber-200 hover:border-amber-300/70 hover:bg-amber-400/20'
+              }`}
+            >
+              <Lightbulb className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>Hint ({hintsLeft} left)</span>
+            </button>
           </div>
-          <p className="mt-0.5 text-xs text-cream/95 leading-snug">
-            {currentLevel.clue}
+          <p className="mt-1 text-xs text-cream/92 leading-snug">
+            {currentLevel.description}
           </p>
+          {isHintRevealed && (
+            <p className="mt-1.5 border-t border-amber-300/20 pt-1 text-xs text-amber-200 leading-snug">
+              <span className="font-semibold text-amber-300">Hint: </span>
+              {currentLevel.clue}
+            </p>
+          )}
         </div>
 
         {/* Floating Callout Toast */}
@@ -1019,7 +1081,7 @@ export function DahiHandi({
                 {failReason}
               </p>
               <p className="mt-2 text-xs text-amber-200/90">
-                Hint: {currentLevel.clue}
+                {isHintUnlocked ? `Hint: ${currentLevel.clue}` : currentLevel.description}
               </p>
 
               <div className="mt-5 flex flex-col gap-2">

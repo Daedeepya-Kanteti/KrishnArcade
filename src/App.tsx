@@ -208,6 +208,24 @@ export default function App() {
     [updateAndRecord]
   );
 
+  const handleDahiUseHint = useCallback(
+    (levelNumber: number) => {
+      setStats((prev) => {
+        if (prev.dahiHintUsedLevels.includes(levelNumber) || prev.dahiHintsLeft <= 0) {
+          return prev;
+        }
+        const next: ArcadeStats = {
+          ...prev,
+          dahiHintsLeft: Math.max(0, prev.dahiHintsLeft - 1),
+          dahiHintUsedLevels: [...prev.dahiHintUsedLevels, levelNumber],
+        };
+        saveStats(next, activeStorageKey);
+        return next;
+      });
+    },
+    [activeStorageKey]
+  );
+
   const handleGokulResult = useCallback(
     (deltaScore: number, runScore: number, levelCleared: number) => {
       updateAndRecord(
@@ -663,6 +681,9 @@ export default function App() {
           playerName={displayName}
           bestScore={stats.dahiBestScore}
           levelsCleared={stats.dahiLevelsCleared}
+          hintsLeft={stats.dahiHintsLeft}
+          hintUnlockedLevels={stats.dahiHintUsedLevels}
+          onUseHint={handleDahiUseHint}
           muted={muted}
           onToggleMute={toggleMute}
           onBack={() => setView('hub')}
