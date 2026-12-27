@@ -16,6 +16,7 @@ import {
   DahiHandiCardArt,
   DiyaIcon,
   GokulDashCardArt,
+  HideSeekCardArt,
   KaliyaCardArt,
   MakhanCardArt,
   PeacockFeatherIcon,
@@ -24,6 +25,7 @@ import { MakhanChor } from './games/MakhanChor';
 import { KaliyaDodge } from './games/KaliyaDodge';
 import { DahiHandi } from './games/DahiHandi';
 import { GokulDash } from './games/GokulDash';
+import { VrindavanHideSeek } from './games/VrindavanHideSeek';
 import {
   clearPlayerFromLeaderboard,
   LeaderboardGameId,
@@ -40,7 +42,7 @@ import {
 } from './utils/sound';
 import { ArcadeStats, loadStats, resetStats, saveStats } from './utils/storage';
 
-type View = 'hub' | 'makhan' | 'kaliya' | 'dahi' | 'gokul';
+type View = 'hub' | 'makhan' | 'kaliya' | 'dahi' | 'gokul' | 'hideseek';
 
 export default function App() {
   const [view, setView] = useState<View>('hub');
@@ -93,7 +95,8 @@ export default function App() {
             next.makhanLevelsCleared +
             next.kaliyaLevelsCleared +
             next.dahiLevelsCleared +
-            next.gokulLevelsCleared;
+            next.gokulLevelsCleared +
+            next.hideseekLevelsCleared;
           const updatedBoard = recordLeaderboardScore({
             username: playerName,
             game,
@@ -174,6 +177,23 @@ export default function App() {
         }),
         (next) => Math.max(next.gokulBestScore, runScore),
         (next) => Math.max(next.gokulLevelsCleared, levelCleared)
+      );
+    },
+    [updateAndRecord]
+  );
+
+  const handleHideSeekResult = useCallback(
+    (deltaScore: number, runScore: number, levelCleared: number) => {
+      updateAndRecord(
+        'hideseek',
+        (curr) => ({
+          ...curr,
+          festivalScore: curr.festivalScore + deltaScore,
+          hideseekLevelsCleared: Math.max(curr.hideseekLevelsCleared, levelCleared),
+          hideseekBestScore: Math.max(curr.hideseekBestScore, runScore),
+        }),
+        (next) => Math.max(next.hideseekBestScore, runScore),
+        (next) => Math.max(next.hideseekLevelsCleared, levelCleared)
       );
     },
     [updateAndRecord]
@@ -320,12 +340,12 @@ export default function App() {
               </div>
             </div>
 
-            {/* 4 Large Interactive Game Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
+            {/* 5 Large Interactive Game Cards (balanced 3-over-2 showcase on desktop) */}
+            <div className="flex flex-wrap justify-center gap-5 lg:gap-6">
               {/* Card 1: Makhan Chor */}
               <article
                 onClick={() => openGame('makhan')}
-                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-amber-300/25 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1.5 hover:border-amber-300/60 hover:shadow-[0_22px_48px_rgba(245,158,11,0.18)] active:scale-[0.985]"
+                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-amber-300/25 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-amber-300/60 hover:shadow-[0_22px_48px_rgba(245,158,11,0.18)] active:scale-[0.985]"
               >
                 <div className="aspect-[16/9] w-full overflow-hidden border-b border-amber-300/20 bg-[#1b123b]">
                   <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
@@ -363,7 +383,7 @@ export default function App() {
               {/* Card 2: Kaliya Dodge 3D */}
               <article
                 onClick={() => openGame('kaliya')}
-                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-teal-300/25 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1.5 hover:border-teal-300/60 hover:shadow-[0_22px_48px_rgba(45,212,191,0.18)] active:scale-[0.985]"
+                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-teal-300/25 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-teal-300/60 hover:shadow-[0_22px_48px_rgba(45,212,191,0.18)] active:scale-[0.985]"
               >
                 <div className="aspect-[16/9] w-full overflow-hidden border-b border-teal-300/20 bg-[#081632]">
                   <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
@@ -401,7 +421,7 @@ export default function App() {
               {/* Card 3: Dahi Handi */}
               <article
                 onClick={() => openGame('dahi')}
-                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-orange-400/25 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1.5 hover:border-orange-300/60 hover:shadow-[0_22px_48px_rgba(234,88,12,0.2)] active:scale-[0.985]"
+                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-orange-400/25 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-orange-300/60 hover:shadow-[0_22px_48px_rgba(234,88,12,0.2)] active:scale-[0.985]"
               >
                 <div className="aspect-[16/9] w-full overflow-hidden border-b border-orange-400/20 bg-[#351833]">
                   <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
@@ -439,7 +459,7 @@ export default function App() {
               {/* Card 4: Gokul Dash 3D */}
               <article
                 onClick={() => openGame('gokul')}
-                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-sky-300/25 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1.5 hover:border-sky-300/65 hover:shadow-[0_22px_48px_rgba(56,189,248,0.2)] active:scale-[0.985]"
+                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-sky-300/25 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-sky-300/65 hover:shadow-[0_22px_48px_rgba(56,189,248,0.2)] active:scale-[0.985]"
               >
                 <div className="aspect-[16/9] w-full overflow-hidden border-b border-sky-300/20 bg-[#122147]">
                   <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
@@ -467,6 +487,44 @@ export default function App() {
                         openGame('gokul');
                       }}
                       className="arcade-btn arcade-btn-teal gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
+                    >
+                      Play Now
+                    </button>
+                  </div>
+                </div>
+              </article>
+
+              {/* Card 5: Vrindavan Hide & Seek 3D */}
+              <article
+                onClick={() => openGame('hideseek')}
+                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-emerald-300/25 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-emerald-300/65 hover:shadow-[0_22px_48px_rgba(52,211,153,0.18)] active:scale-[0.985]"
+              >
+                <div className="aspect-[16/9] w-full overflow-hidden border-b border-emerald-300/20 bg-[#0d2234]">
+                  <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
+                    <HideSeekCardArt />
+                  </div>
+                </div>
+                <div className="p-5 sm:p-6 flex flex-col flex-1">
+                  <div className="text-xs font-medium text-emerald-200/90 mb-1.5">
+                    3D Hide &amp; Seek · 6 Heroes · 10 Levels
+                  </div>
+                  <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
+                    Vrindavan Hide &amp; Seek 3D
+                  </h2>
+                  <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
+                    Choose a Vrindavan hero to evade lantern cones or spot giggling friends behind cover.
+                  </p>
+                  <div className="mt-5 pt-4 border-t border-emerald-300/15 flex items-center justify-between gap-3">
+                    <span className="text-xs text-cream-muted tabular-nums">
+                      Cleared: <strong className="text-cream">{stats.hideseekLevelsCleared}/10</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openGame('hideseek');
+                      }}
+                      className="arcade-btn arcade-btn-gold gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
                     >
                       Play Now
                     </button>
@@ -577,6 +635,20 @@ export default function App() {
           onSwitchPlayer={() => setShowSwitchModal(true)}
           onOpenLeaderboard={() => openLeaderboard('gokul')}
           onRecordResult={handleGokulResult}
+        />
+      )}
+
+      {view === 'hideseek' && (
+        <VrindavanHideSeek
+          playerName={playerName}
+          bestScore={stats.hideseekBestScore}
+          levelsCleared={stats.hideseekLevelsCleared}
+          muted={muted}
+          onToggleMute={toggleMute}
+          onBack={() => setView('hub')}
+          onSwitchPlayer={() => setShowSwitchModal(true)}
+          onOpenLeaderboard={() => openLeaderboard('hideseek')}
+          onRecordResult={handleHideSeekResult}
         />
       )}
 

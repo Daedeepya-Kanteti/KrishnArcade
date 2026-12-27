@@ -458,3 +458,57 @@ export function GokulDashCardArt() {
     </svg>
   );
 }
+
+export function HideSeekCardArt() {
+  return (
+    <svg viewBox="0 0 320 180" fill="none" className="w-full h-full" aria-hidden="true">
+      <rect width="320" height="180" fill="url(#hsBg)" />
+      {/* Moonlit indigo sky arc & crescent */}
+      <circle cx="262" cy="40" r="24" fill="#FEF3C7" fillOpacity="0.16" />
+      <circle cx="262" cy="40" r="14" fill="#FFF8DC" fillOpacity="0.9" />
+      <circle cx="268" cy="36" r="12" fill="#182047" />
+      {/* Floor-projected lantern cone sweeping across garden */}
+      <path d="M90 76L230 128L164 166L90 76Z" fill="url(#hsCone)" />
+      {/* Back grove silhouettes */}
+      <ellipse cx="48" cy="112" rx="44" ry="30" fill="#0F2D36" />
+      <ellipse cx="272" cy="118" rx="46" ry="32" fill="#0F2D36" />
+      {/* Seeker lantern glow on left */}
+      <circle cx="88" cy="74" r="18" fill="#F59E0B" fillOpacity="0.28" />
+      <circle cx="88" cy="74" r="6" fill="#FEF3C7" />
+      <g transform="translate(56 46) scale(0.95)">
+        <GuardIcon role="yashoda" direction="E" distracted={false} className="w-16 h-16" />
+      </g>
+      {/* Marigold hiding bush on right with Krishna peeking */}
+      <g transform="translate(184 82) scale(0.84)">
+        <KrishnaIcon className="w-16 h-16" />
+      </g>
+      <ellipse cx="212" cy="134" rx="42" ry="24" fill="#14532D" />
+      <ellipse cx="192" cy="138" rx="28" ry="18" fill="#166534" />
+      <ellipse cx="234" cy="140" rx="24" ry="16" fill="#15803D" />
+      {/* Marigold blossoms */}
+      <circle cx="190" cy="126" r="4.5" fill="#F59E0B" />
+      <circle cx="214" cy="120" r="5" fill="#FB923C" />
+      <circle cx="238" cy="130" r="4.2" fill="#F59E0B" />
+      <circle cx="204" cy="142" r="4" fill="#FACC15" />
+      {/* Glowing fireflies */}
+      <circle cx="152" cy="58" r="2.8" fill="#FDE68A" />
+      <circle cx="222" cy="64" r="2.2" fill="#5EEAD4" />
+      <circle cx="144" cy="144" r="2.4" fill="#FDE68A" />
+      <circle cx="272" cy="86" r="2.1" fill="#FCD34D" />
+      {/* Subtle sound ripple ring */}
+      <ellipse cx="164" cy="142" rx="24" ry="8" stroke="#2DD4BF" strokeOpacity="0.65" strokeWidth="1.6" strokeDasharray="4 4" />
+      <defs>
+        <linearGradient id="hsBg" x1="0" y1="0" x2="320" y2="180" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#0D2234" />
+          <stop offset="0.55" stopColor="#161C3F" />
+          <stop offset="1" stopColor="#0D0C26" />
+        </linearGradient>
+        <linearGradient id="hsCone" x1="90" y1="76" x2="210" y2="152" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#F59E0B" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#F59E0B" stopOpacity="0.06" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
