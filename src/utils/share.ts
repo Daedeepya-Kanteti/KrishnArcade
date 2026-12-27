@@ -1,15 +1,27 @@
 /**
- * Shareable Score Card formatter & iframe-safe clipboard helper.
+ * Shareable Score Card formatter, direct WhatsApp share links,
+ * and iframe-safe clipboard helper.
  */
 
 export interface ShareScorePayload {
   playerName: string;
   gameTitle: string;
+  kind?: 'overall' | 'level';
   level?: number;
+  score?: number;
   stars?: number;
   totalStars?: number;
+  maxStars?: number;
+  drops?: number;
   festivalScore: number;
   allClear?: boolean;
+}
+
+function getShareOrigin(): string {
+  if (typeof window !== 'undefined' && window.location && window.location.origin) {
+    return window.location.origin;
+  }
+  return '';
 }
 
 export function renderStarsText(stars: number): string {
@@ -17,22 +29,72 @@ export function renderStarsText(stars: number): string {
   return '★'.repeat(clamped) + '☆'.repeat(3 - clamped);
 }
 
-export function formatScoreCard(payload: ShareScorePayload): string {
+export function renderStarEmojis(stars?: number): string {
+  const clamped = Math.max(0, Math.min(3, Math.floor(stars ?? 0)));
+  if (clamped === 0) return '⭐';
+  return '⭐'.repeat(clamped);
+}
+
+export function formatOverallScoreMessage(payload: ShareScorePayload): string {
   const who = payload.playerName.trim() || 'Guest';
-  const score = Math.max(0, Math.floor(payload.festivalScore)).toLocaleString();
-  if (payload.allClear) {
-    const starPart =
-      typeof payload.totalStars === 'number' ? ` (${payload.totalStars}★)` : '';
-    return `🪔 ${who} · ${payload.gameTitle} ALL 10 CLEARED${starPart} · Festival Score: ${score} · KrishnArcade!`;
+  const festivalScore = Math.max(0, Math.floor(payload.festivalScore)).toLocaleString();
+  const totalStars = Math.max(0, Math.floor(payload.totalStars ?? 0));
+  const maxStars = Math.max(1, Math.floor(payload.maxStars ?? 150));
+  const drops = Math.max(0, Math.floor(payload.drops ?? 0)).toLocaleString();
+  const origin = getShareOrigin();
+  const playLine = origin
+    ? `Relive the Wonder of Vrindavan! Play here: ${origin}`
+    : 'Relive the Wonder of Vrindavan!';
+
+  return [
+    '🦚 *KrishnArcade — My Vrindavan Journey*',
+    `👤 Player: ${who}`,
+    `🏆 Festival Score: ${festivalScore}`,
+    `⭐ Stars Earned: ${totalStars}/${maxStars}`,
+    `🧈 Golden Makhan Drops: ${drops}`,
+    '',
+    playLine,
+  ].join('\n');
+}
+
+export function formatLevelWinMessage(payload: ShareScorePayload): string {
+  const who = payload.playerName.trim() || 'Guest';
+  const level = Math.max(1, Math.floor(payload.level ?? 1));
+  const gameScore = Math.max(0, Math.floor(payload.score ?? payload.festivalScore)).toLocaleString();
+  const festivalScore = Math.max(0, Math.floor(payload.festivalScore)).toLocaleString();
+  const stars = renderStarEmojis(payload.stars);
+  const titleSuffix = payload.allClear ? `Lv ${level} · All 10 Cleared!` : `Lv ${level}`;
+  const origin = getShareOrigin();
+  const playLine = origin
+    ? `Can you beat my score? Play here: ${origin}`
+    : 'Can you beat my score?';
+
+  return [
+    `🦚 *KrishnArcade — ${payload.gameTitle} (${titleSuffix})*`,
+    `👤 Player: ${who}`,
+    `${stars} Score: ${gameScore} | Overall Festival Score: ${festivalScore}`,
+    '',
+    playLine,
+  ].join('\n');
+}
+
+export function formatScoreCard(payload: ShareScorePayload): string {
+  if (payload.kind === 'overall' || typeof payload.level !== 'number' || payload.level <= 0) {
+    return formatOverallScoreMessage(payload);
   }
-  if (typeof payload.level === 'number' && payload.level > 0) {
-    const starPart =
-      typeof payload.stars === 'number' ? ` ${renderStarsText(payload.stars)}` : '';
-    return `🪔 ${who} · ${payload.gameTitle} Lv ${payload.level}${starPart} · Festival Score: ${score} · KrishnArcade!`;
+  return formatLevelWinMessage(payload);
+}
+
+export function buildWhatsAppShareUrl(message: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(message)}`;
+}
+
+export function openWhatsAppShare(payload: ShareScorePayload): string {
+  const url = buildWhatsAppShareUrl(formatScoreCard(payload));
+  if (typeof window !== 'undefined' && typeof window.open === 'function') {
+    window.open(url, '_blank', 'noopener,noreferrer');
   }
-  const starPart =
-    typeof payload.totalStars === 'number' ? ` · ${payload.totalStars}★ Total` : '';
-  return `🪔 ${who} · ${payload.gameTitle}${starPart} · Festival Score: ${score} · KrishnArcade!`;
+  return url;
 }
 
 export async function copyScoreCard(payload: ShareScorePayload): Promise<boolean> {

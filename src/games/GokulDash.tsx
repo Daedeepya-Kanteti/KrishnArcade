@@ -1468,10 +1468,13 @@ export function GokulDash({
               {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR') && (
                 <ShareScoreButton
                   className="w-full"
+                  label="Share on WhatsApp"
                   payload={{
+                    kind: 'level',
                     playerName,
                     gameTitle: 'Gokul Dash 3D',
                     level: currentLevel.level,
+                    score,
                     stars: lastStars,
                     totalStars: Math.max(countGameStars(levelStars), lastStars),
                     festivalScore: festivalScore || score,

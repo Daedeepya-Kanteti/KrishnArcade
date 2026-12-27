@@ -16,6 +16,7 @@ interface LeaderboardModalProps {
   currentPlayer: string;
   initialTab?: LeaderboardGameId;
   totalStars?: number;
+  makhanDrops?: number;
   onClose: () => void;
 }
 
@@ -33,6 +34,7 @@ export function LeaderboardModal({
   currentPlayer,
   initialTab = 'festival',
   totalStars,
+  makhanDrops,
   onClose,
 }: LeaderboardModalProps) {
   const [tab, setTab] = useState<LeaderboardGameId>(initialTab);
@@ -198,22 +200,26 @@ export function LeaderboardModal({
         </div>
 
         {/* Share Footer */}
-        <div className="mt-3 pt-3 border-t border-amber-300/18 flex items-center justify-between gap-3 shrink-0">
+        <div className="mt-3 pt-3 border-t border-amber-300/18 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           <span className="text-[11px] text-cream-muted">
             {typeof totalStars === 'number'
-              ? `Total Stars Earned: ${totalStars}★`
-              : `Sharing ${activeTabMeta.shortLabel} standings`}
+              ? `${totalStars}/150★${typeof makhanDrops === 'number' ? ` · 🧈 ${makhanDrops.toLocaleString()}` : ''}`
+              : `Share your ${activeTabMeta.shortLabel} journey`}
           </span>
           <ShareScoreButton
             compact
+            label="Share Overall Score"
             payload={{
+              kind: 'overall',
               playerName: currentPlayer,
-              gameTitle: activeTabMeta.shortLabel,
+              gameTitle: 'All Games',
               festivalScore:
                 store.festival.find((e) => e.playerId === currentId)?.score ??
                 entries.find((e) => e.playerId === currentId)?.score ??
                 0,
-              totalStars,
+              totalStars: totalStars ?? 0,
+              maxStars: 150,
+              drops: makhanDrops ?? 0,
             }}
           />
         </div>

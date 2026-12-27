@@ -19,6 +19,7 @@ import { NightSkyCanvas } from './components/NightSkyCanvas';
 import { PlayerNameModal } from './components/PlayerNameModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { WardrobeModal } from './components/WardrobeModal';
+import { ShareScoreButton } from './components/StarRating';
 import {
   DahiHandiCardArt,
   DiyaIcon,
@@ -632,6 +633,19 @@ export default function App() {
                   <span className="text-amber-300">★</span>
                   <span>{totalStars}/150 Stars</span>
                 </span>
+                <ShareScoreButton
+                  compact
+                  label="Share Overall Score"
+                  payload={{
+                    kind: 'overall',
+                    playerName: displayName,
+                    gameTitle: 'All Games',
+                    festivalScore: stats.festivalScore,
+                    totalStars,
+                    maxStars: 150,
+                    drops: stats.makhanDrops,
+                  }}
+                />
               </div>
               <div className="mx-auto mt-5 flex items-center justify-center gap-3" aria-hidden="true">
                 <span className="h-px w-16 bg-gradient-to-r from-transparent to-amber-300/60" />
@@ -1013,6 +1027,7 @@ export default function App() {
           currentPlayer={isGuest ? '' : displayName}
           initialTab={leaderboardTab}
           totalStars={totalStars}
+          makhanDrops={stats.makhanDrops}
           onClose={() => setLeaderboardTab(null)}
         />
       )}
