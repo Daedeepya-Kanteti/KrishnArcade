@@ -2,134 +2,142 @@
 
 <img src="public/logo.png" alt="KrishnArcade Logo" width="120" />
 
-# KrishnArcade
+# 🦚 KrishnArcade — Relive the Wonder of Vrindavan.
+### *A Festive 3D Web Arcade Celebrating Krishnashtami Across 50 Interactive Levels*
 
-*Relive the Wonder of Vrindavan.*
-
-[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=0b091f)](https://react.dev/)
-[![Three.js](https://img.shields.io/badge/Three.js-0.188-f59e0b?style=for-the-badge&logo=threedotjs&logoColor=0b091f)](https://threejs.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-38BDF8?style=for-the-badge&logo=tailwindcss&logoColor=0b091f)](https://tailwindcss.com/)
-[![Vite](https://img.shields.io/badge/Vite-8-a855f7?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=for-the-badge)](LICENSE)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Play%20Now-fbbf24?style=for-the-badge)](https://your-deployment-url.vercel.app)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-krishn--arcade.vercel.app-F59E0B?style=for-the-badge&logo=vercel&logoColor=white)](https://krishn-arcade.vercel.app)
+[![Tech Stack](https://img.shields.io/badge/Stack-React_19_%7C_Three.js_%7C_Tailwind_CSS_4_%7C_Vite_8-4F46E5?style=for-the-badge)](https://krishn-arcade.vercel.app)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge)](./LICENSE)
+[![Challenge](https://img.shields.io/badge/Unstop_Round_2-12--Hour_Solo_Build-EC4899?style=for-the-badge)](https://krishn-arcade.vercel.app)
 
 </div>
 
 ---
 
-## Table of Contents
+## 🔗 Live Published Game
 
-1. [Project Overview and Objectives](#project-overview-and-objectives)
-2. [Festival Theme and Concept](#festival-theme-and-concept)
-3. [Game Features and Gameplay Mechanics](#game-features-and-gameplay-mechanics)
-4. [Technology Stack and Tools Used](#technology-stack-and-tools-used)
-5. [System Architecture and Project Structure](#system-architecture-and-project-structure)
-6. [Installation, Setup, and Execution Instructions](#installation-setup-and-execution-instructions)
-7. [Screenshots and Screen Recordings](#screenshots-and-screen-recordings)
-8. [Project Documentation](#project-documentation)
-9. [Credits and References](#credits-and-references)
-10. [License](#license)
+> **Play directly in your browser (desktop & mobile — no install required):**
+> ### 🌐 **https://krishn-arcade.vercel.app**
 
 ---
 
-## Project Overview and Objectives
+## ⚡ Quick Start & Evaluation Guide
 
-**KrishnArcade** is a browser-based 3D festival arcade built solo in **12 hours** for **Round 2 of the Unstop Igniters Club Festival-Based Game Development Challenge** (December 27, 2026).
+KrishnArcade uses **100% client-side storage (`localStorage`)** so every evaluator begins with a completely clean, isolated session with no login walls or backend setup.
 
-It brings together **5 distinct Three.js mini-games**—totaling **50 handcrafted stages**—inside a single cohesive nocturnal Vrindavan hub that runs smoothly on both desktop and mobile browsers without downloads, external plugins, or mandatory sign-up.
-
-### Key Objectives
-
-- **Reimagine Classic Festival Folklore:** Translate five beloved childhood tales of Bal Krishna into quick, replayable 3D arcade loops with clear risk–reward mechanics.
-- **Zero-Barrier Accessibility:** Launch instantaneously in any modern browser with Guest play, mouse/keyboard + swipe/touch controls, and safe-area mobile layout support.
-- **Procedural Efficiency:** Construct 3D scenes, PBR surface textures, lighting, and sound effects procedurally to keep bundles lean, fast to load, and visually unified.
-- **Rewarding Replayability:** Motivate mastery across all 50 levels with a 3-star rating system, Golden Makhan Drops economy, Wardrobe cosmetics, local leaderboard, and one-tap score sharing.
+1. Open **[krishn-arcade.vercel.app](https://krishn-arcade.vercel.app)**.
+2. Enter any username (e.g., `VrindavanPlayer`, `LotusRunner`) or click **Play as Guest**.
+3. You immediately start with **250 Golden Makhan Drops (Coins)** so you can test both arcade progression and the **Wardrobe** cosmetics right away.
+4. Pick any of the **5 mini-games** from the live 3D Vrindavan Hub, earn up to **3 stars** per level, and share your scores directly via **WhatsApp** (or **Copy Score**).
 
 ---
 
-## Festival Theme and Concept
+## 💡 Project Overview & Objectives
 
-Rooted in **Krishnashtami (Janmashtami)** celebrations across **nocturnal Vrindavan**, every visual, musical, and interactive detail supports a warm, nostalgic festival mood:
+Built solo in **12 hours** for **Round 2 of the Festival-Based Game Development Challenge** (Unstop Igniters Club, SRM University-AP — December 27, 2026), **KrishnArcade** reimagines **Krishnashtami** as a cohesive, browser-based **3D mini-game anthology** rather than a single static game.
 
-- **Midnight-Indigo & Amber-Gold Palette:** Deep twilight skies (`#08132e`–`#150d2b`) contrasted with warm earthen diya illumination, shimmering Yamuna river reflections, drifting marigold petals, and twinkling stars.
-- **Custom Scalloped Lotus Emblem:** A golden lotus mandala framing a peacock feather, bansuri flute, and glowing diya (`public/logo.png`) anchors the brand identity across the header and hero.
-- **Bal Krishna Motif:** An animated low-poly Bal Krishna greets players inside the live 3D courtyard Hub backdrop—dynamically wearing whichever outfit is equipped from the Wardrobe—and returns as the hero across the arcade.
-- **Nostalgic Storytelling:** Each mini-game evokes a distinct moment of Vrindavan folklore—racing through midnight lanes, shattering hanging clay matkas, building human Govinda pyramids, sneaking past watchful villagers for butter, and dancing across lotus pads on the moonlit Yamuna.
-
----
-
-## Game Features and Gameplay Mechanics
-
-### Mini-Games and Core Mechanics
-
-All five featured mini-games are presented below in exact **Hub order** (10 levels each, 50 levels total):
-
-| # | Mini-Game | Genre | Levels | Core Gameplay Mechanic |
-| :-: | :--- | :--- | :-: | :--- |
-| 1 | **Gokul Dash 3D** | 3D Lane Runner | 10 Levels | Sprint through three lantern-lit village lanes, dodge carts and barriers, leap over obstacles, and collect butter pots along each escalating stage. |
-| 2 | **Matka Smash 3D** | 3D Slingshot · Combos | 10 Levels | Pull back and release the courtyard slingshot to shatter swaying earthen clay matkas, chain hits for combo bonuses, and avoid bronze decoys. |
-| 3 | **Dahi Handi 3D** | 3D Pyramid Builder | 10 Levels | Interpret indirect height and wind clues to select the right Govinda human pyramid formation, spend a shared **3-hint budget** wisely across all 10 levels, and watch Bal Krishna climb to smash the hanging handi—or tumble dramatically on a wrong pick. |
-| 4 | **Makhan Chor** | 3D Isometric Stealth | 10 Levels | Navigate a 6×6 courtyard grid with varied start/goal positions, weave past obstacles and patrolling guards' vision cones, toss peacock feathers as distractions, and claim the golden Makhan pot within the move limit. |
-| 5 | **Kaliya Dodge 3D** | 3D River Survival | 10 Levels | Hop swiftly across seven floating lotus pads on the moonlit Yamuna to dodge lunging serpent strikes while collecting crisp golden flutes for streak multipliers. |
-
-### Progression, Economy, and Key Features
-
-- **3-Star Mastery System:** Every level awards `1–3` stars (`★ ★ ★`) based on performance (**150 stars maximum** across all 50 levels), displayed on level cards, the 10-level selector grid, and win modals.
-- **Golden Makhan Drops Economy:** New players and Guests begin with **250 Golden Makhan Drops** and earn a flat **+5 Golden Makhan Drops** per level cleared, saved immediately to `localStorage` and displayed live in the Hub header, every active game HUD, the Wardrobe, and every win modal.
-- **Bal Krishna Wardrobe:** Spend Golden Makhan Drops to unlock and equip festive outfits that visibly update Bal Krishna inside the live 3D Vrindavan Hub courtyard.
-- **Festival Score & Local Leaderboard:** Combined scores across all mini-games update the overall Festival Score and local leaderboard alongside thematic sample rankings.
-- **Guest & Local Profile Switcher (with Delete Account):** Play immediately as a Guest or create/switch local username profiles with isolated progress, drops, stars, unlocks, and Dahi Handi hint budgets—plus an inline confirmation **Delete Account** option that permanently clears a player's data and leaderboard entries.
-- **One-Tap WhatsApp Sharing & Copy Score:** Share either an individual level win or your overall Festival Score directly to WhatsApp using pre-formatted emoji cards, paired with a **Copy Score** button for Discord and other platforms.
-- **Ambient Flute Music & Procedural Web Audio SFX:** Embedded YouTube flute music looping from `0:10` paired with zero-asset Web Audio API sound effects (wooden button taps, ceramic shatters, chimes, footsteps, water ripples, pyramid tumbles, slingshot creaks, and victory/fail stingers), each independently toggleable.
-- **High / Low Quality Mode:** High mode enables Three.js `UnrealBloomPass` + `OutputPass` post-processing, dynamic shadows, and the full animated 3D Hub courtyard; Low mode gracefully falls back to lightweight gradients and reduced particles for smooth FPS on low-end devices.
-- **Interactive 3D Orbit Camera & Juice:** Mouse/trackpad drag and touch orbit controls across 3D scenes, paired with crisp micro-hitstop frames and camera shake on big impacts.
+### Core Objectives
+- **Cultural Storytelling Through Gameplay:** Translate iconic childhood legends of Bal Krishna—stealthy butter raids, river dances, Dahi Handi human pyramids, slingshot matka smashing, and midnight sprints—into distinct, tactile 3D game mechanics.
+- **High Accessibility & Instant Play:** Zero downloads, zero logins, responsive desktop + touch mobile controls, and a **High/Low visual quality toggle** so it runs smoothly across both laptops and phones.
+- **Arcade Polish & Replayability:** Unify all 5 games under a single economy (**Golden Makhan Drops**), a **3-star mastery system** across **50 total levels**, cosmetic unlocks, and a local **Leaderboard**.
 
 ---
 
-## Technology Stack and Tools Used
+## 🪔 Festival Theme & Concept
 
-| Category | Technology / Tool | Role in KrishnArcade |
+**Festival:** **Krishnashtami (Janmashtami)** — celebrating the birth, mischief, courage, and joy of Lord Krishna.
+
+- **Nocturnal Vrindavan Aesthetic:** Warm **amber-gold** and **midnight-indigo** palette paired with a live 3D courtyard backdrop illuminated by glowing diyas, floating fireflies, drifting marigold petals, rippling water, and moonlit temple silhouettes.
+- **Custom Emblem & Identity:** Features a bespoke scalloped golden lotus emblem (`public/logo.png`) paired with the hero tagline *"Relive the Wonder of Vrindavan."*
+- **Ambient Soundscape:** Loops a calming classical bamboo flute track softly in the background alongside synthesized Web Audio API sound effects (SFX) for hops, smashes, button clicks, and level clears.
+
+---
+
+## 🎮 Mini-Games & Gameplay Mechanics
+
+KrishnArcade features **5 distinct 3D mini-games**, each with **10 escalating levels (50 levels total)** and a **3-star performance rating**, listed in exact **Hub order**:
+
+| # | Mini-Game | Genre & Levels | Core Gameplay Mechanic |
+| :-: | :--- | :--- | :--- |
+| **1** | **Gokul Dash 3D** | 3D Lane Runner · 10 Levels | Sprint across moonlit Vrindavan lanes, dodge wooden carts and barriers, leap obstacles, collect butter pots, and activate your Peacock Shield. |
+| **2** | **Matka Smash 3D** | 3D Slingshot · Combos · 10 Levels | Pull back, arc your pebble across moonlit arches, shatter swaying clay matkas while chaining high-score combos, and avoid bronze decoys. |
+| **3** | **Dahi Handi 3D** | 3D Pyramid Builder · 10 Levels | Read indirect height and wind clues (plus a shared **3-hint budget** across all 10 levels) to assemble the right Govinda human pyramid formation so Baby Krishna can climb upward and break the hanging Handi pot. |
+| **4** | **Makhan Chor** | 3D Isometric Stealth · 10 Levels | Navigate a 6×6 sandstone courtyard with varied start/goal layouts, evade patrolling guards' vision cones, toss peacock feathers to distract, and claim the golden butter pot undetected. |
+| **5** | **Kaliya Dodge 3D** | 3D River Survival · 10 Levels | Hop across 7 moonlit Yamuna lotus pads, outdance Kaliya's telegraphed strikes, and collect floating golden flutes for streak multipliers. |
+
+---
+
+## ✨ Key Platform Features
+
+### 1. 🏠 Live 3D Vrindavan Hub & Centered HUD
+- Real-time Three.js background scene with soft bloom lighting (`UnrealBloomPass` in **High** quality mode), pausing cleanly when a mini-game launches.
+- Clean, centered translucent pill bar with **Festival Score**, **Golden Makhan Drops**, **Wardrobe**, **Leaderboard**, **Player Switcher**, **Quality Toggle (High/Low)**, **Flute Audio Toggle**, and **SFX Bell**.
+- Custom scalloped lotus `public/logo.png` acting as a one-tap Home button.
+
+### 2. 🧈 Golden Makhan Drops Economy & Wardrobe
+- **Default Starter Balance:** Every new player and Guest profile starts with **250 Golden Makhan Drops**.
+- **Consistent Level Rewards:** Clearing any level across all 5 mini-games awards a flat **+5 Golden Makhan Drops**, shown clearly in the top bar, active game HUD, Wardrobe, and every Win modal.
+- **Wardrobe Cosmetics:** Spend earned Drops to unlock and equip festive Bal Krishna outfits that update live inside the 3D Vrindavan Hub courtyard and persist automatically per player in `localStorage`.
+
+### 3. 🏆 Scoring, Profiles & Privacy
+- **Local Multi-Profile Support:** Switch between usernames on the same device or play anonymously as a **Guest**.
+- **Delete Account Control:** Permanently remove any saved profile's progress, stars, Golden Makhan Drops, Wardrobe unlocks, and Leaderboard entry in two taps with an inline confirmation step.
+- **Zero Data Collection:** No external servers, trackers, or database credentials—everything stays safely inside the user's browser.
+
+### 4. 📲 One-Tap WhatsApp Score Sharing
+- Dedicated `src/utils/share.ts` utility generating formatted **WhatsApp** share links (`wa.me`) plus a one-click **Copy Score** fallback for both:
+  - **Overall Festival Score** (from the Hub & Leaderboard).
+  - **Individual Level Wins** (from every Level Complete modal).
+
+### 5. 🎵 Audio & Performance Controls
+- **Ambient Flute Player:** Embedded looping classical flute background track (`PW9bcDZ4hr0`, starting from `0:10`) with independent mute control.
+- **Web Audio SFX:** Synthesized crisp chimes, ceramic shatters, footsteps, water ripples, topples, and feedback cues with a dedicated SFX toggle.
+- **Adaptive Rendering:** Switch seamlessly between **High** (with `UnrealBloomPass` glow and live 3D Hub courtyard) and **Low** (battery/mobile-friendly fallback) modes.
+- **Responsive Controls:** Supports keyboard, mouse/trackpad drag 3D orbit controls, swipe gestures, micro-hitstop/camera-shake impacts, and mobile touch/safe-area layouts.
+
+---
+
+## 🛠️ Technology Stack & Tools Used
+
+| Category | Technology / Tool | Role |
 | :--- | :--- | :--- |
-| **Frontend Framework** | React 19 + TypeScript | Component architecture, game shell, modals, and state management |
+| **Frontend Framework** | React 19 + TypeScript | Modular SPA architecture, Hub shell, modals, and state sync |
 | **3D Engine & Post-Processing** | Three.js (`0.188`) | Real-time 3D scenes, `EffectComposer`, `UnrealBloomPass`, procedural geometry & PBR maps |
-| **Styling & Iconography** | Tailwind CSS v4 + Lucide React | Responsive layout, glass/indigo styling, safe-area utilities, crisp icons |
-| **Build Tool & Dev Server** | Vite 8 | Fast bundling, TypeScript builds, and local preview |
-| **Audio** | Web Audio API + YouTube IFrame API | Synthesized SFX and looping ambient bansuri flute soundtrack |
-| **Persistence** | Browser `localStorage` | Per-profile progress, stars, Golden Makhan Drops, Wardrobe, hints, and audio/quality preferences |
-| **Hosting & Tooling** | Vercel, GitHub, Google AI Studio | Source control, deployment pipeline, and rapid prototyping |
+| **Styling & Icons** | Tailwind CSS v4 + Lucide React | Responsive glass/indigo styling, safe-area utilities, crisp icons |
+| **Build Tool** | Vite 8 | Fast dev server, production bundling, and previews |
+| **Audio** | Web Audio API + YouTube IFrame API | Synthesized SFX and looping ambient bansuri flute music |
+| **Persistence** | Browser `localStorage` | Isolated player profiles, stars, Drops, Wardrobe, hints, and preferences |
+| **Deployment & Tooling** | Vercel, GitHub, Google AI Studio | Live hosting, source control, and rapid development |
 
 ---
 
-## System Architecture and Project Structure
-
-### High-Level Architecture
+## 🏗️ System Architecture & Project Structure
 
 ```text
-┌──────────────────────────────────────────────────────────────────────┐
-│                         src/App.tsx (Hub Shell)                      │
-│   Profile Switcher · Festival Score · Drops · Wardrobe · Audio/GFX   │
-└───────────┬──────────────────────────┬───────────────────────┬───────┘
-            │                          │                       │
-            ▼                          ▼                       ▼
-┌───────────────────────┐  ┌───────────────────────┐  ┌────────────────┐
-│  Live 3D Hub Backdrop │  │  5 Modular Mini-Games │  │ Shared Modals  │
-│ VrindavanHubBackdrop  │  │  (own scene lifecycle │  │ LevelSelect,   │
-│  (pauses on launch)   │  │   & GPU disposal)     │  │ Wardrobe,      │
-│                       │  │  • GokulDash          │  │ Leaderboard,   │
-│                       │  │  • MatkaSmash         │  │ PlayerName,    │
-│                       │  │  • DahiHandi          │  │ StarRating     │
-│                       │  │  • MakhanChor         │  │                │
-│                       │  │  • KaliyaDodge        │  │                │
-└───────────┬───────────┘  └───────────┬───────────┘  └────────┬───────┘
-            └──────────────────┬───────┘                       │
-                               ▼                               ▼
-                 ┌───────────────────────────┐   ┌─────────────────────┐
-                 │  src/three/ Asset Layer   │   │  src/utils/ Layer   │
-                 │  cameraRig · models ·     │   │  storage · share ·  │
-                 │  pbrMaterials ·           │   │  leaderboard ·      │
-                 │  humanCharacter ·         │   │  cosmetics · sfx ·  │
-                 │  per-game asset builders  │   │  sound              │
-                 └───────────────────────────┘   └─────────────────────┘
+┌────────────────────────────────────────────────────────────────────────┐
+│                       KrishnArcade Architecture                        │
+└────────────────────────────────────────────────────────────────────────┘
+                                    │
+           ┌────────────────────────┴────────────────────────┐
+           ▼                                                 ▼
+┌───────────────────────────┐                     ┌───────────────────────────┐
+│   UI & Hub Presentation   │                     │   3D Rendering & Audio    │
+├───────────────────────────┤                     ├───────────────────────────┤
+│ • React 19 SPA (Vite)     │                     │ • Three.js Scene Engine   │
+│ • Tailwind CSS v4 Styling │◄───────────────────►│ • UnrealBloomPass (High)  │
+│ • Centered Pill Header    │                     │ • 5 Mini-Game Modules     │
+│ • Wardrobe & Leaderboard  │                     │ • Web Audio SFX + Flute   │
+└───────────────────────────┘                     └───────────────────────────┘
+           │                                                 │
+           ▼                                                 ▼
+┌───────────────────────────┐                     ┌───────────────────────────┐
+│  Persistence & Profiles   │                     │     Sharing & Utilities   │
+├───────────────────────────┤                     ├───────────────────────────┤
+│ • localStorage Isolation  │                     │ • WhatsApp Share (wa.me)  │
+│ • 250 Starter Drops       │                     │ • Copy Score Fallback     │
+│ • +5 Drops / Level Clear  │                     │ • Delete Account Cleanup  │
+│ • Guest & Multi-User      │                     │ • High/Low Quality State  │
+└───────────────────────────┘                     └───────────────────────────┘
 ```
 
 ### Repository Folder Structure
@@ -155,7 +163,7 @@ KrishnArcade/
 │   │   ├── PlayerNameModal.tsx        # Profile switcher, Guest mode & Delete Account
 │   │   ├── StarRating.tsx             # Star badges, WhatsApp share & Copy Score UI
 │   │   ├── VrindavanHubBackdrop.tsx   # Live 3D nocturnal Vrindavan Hub courtyard
-│   │   └── WardrobeModal.tsx          # Bal Krishna cosmetics shop & balance display
+│   │   └── WardrobeModal.tsx          # Bal Krishna cosmetics shop & balance pill
 │   ├── games/
 │   │   ├── DahiHandi.tsx              # Dahi Handi 3D (Govinda pyramid builder)
 │   │   ├── GokulDash.tsx              # Gokul Dash 3D (3-lane midnight runner)
@@ -195,67 +203,42 @@ KrishnArcade/
 
 ---
 
-## Installation, Setup, and Execution Instructions
+## 💻 Installation, Setup & Execution
 
 ### Prerequisites
-
 - **Node.js** `v18+` (recommended `v20+`)
 - **npm** `v9+`
-- A modern WebGL-capable browser (Chrome, Edge, Firefox, or Safari)
+- Any modern WebGL-enabled browser (Chrome, Edge, Firefox, or Safari)
 
-### Local Setup
+### Local Commands
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/<your-username>/KrishnArcade.git
-   cd KrishnArcade
-   ```
+```bash
+# 1. Clone the repository
+git clone https://github.com/<your-username>/KrishnArcade.git
+cd KrishnArcade
 
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
+# 2. Install dependencies
+npm install
 
-3. **Run the development server:**
-   ```bash
-   npm run dev
-   ```
-   Open **`http://localhost:3000`** in your browser.
+# 3. Start the local dev server (http://localhost:3000)
+npm run dev
 
-4. **Type-check and build for production:**
-   ```bash
-   npm run lint
-   npm run build
-   ```
+# 4. Type-check and build for production
+npm run lint
+npm run build
 
-5. **Preview the production build locally (optional):**
-   ```bash
-   npm run preview
-   ```
-
-### Deployment (Vercel)
-
-KrishnArcade is a static Vite single-page app (`dist/`) requiring no backend server or API keys:
-
-1. Push the repository to GitHub.
-2. Import the repository into **Vercel** (auto-detected as Vite).
-3. Build command: `npm run build` · Output directory: `dist`.
-
-### Troubleshooting Notes
-
-- **Audio autoplay:** Browsers block sound until the first click/tap/key press; interacting once unlocks both Web Audio SFX and the flute soundtrack.
-- **Performance on older GPUs:** Toggle **Quality** to **Low** in the Hub top bar to disable `UnrealBloomPass` and simplify the Hub backdrop.
+# 5. Preview the production build locally (optional)
+npm run preview
+```
 
 ---
 
-## Screenshots and Screen Recordings
+## 📸 Screenshots & Screen Recordings
 
-> Place captured PNG/JPG screenshots and an optional GIF/MP4 demo inside `docs/screenshots/` using the filenames below so they render automatically on GitHub.
+> Drop captured screenshots and an optional gameplay GIF/video into `docs/screenshots/` using the filenames below so they render automatically on GitHub.
 
-### Gameplay Demo / Screen Recording
-
-- **Walkthrough Video / GIF:** Add `docs/screenshots/gameplay-demo.gif` or link your unlisted demo recording here:
-  - ![KrishnArcade Gameplay Demo](docs/screenshots/gameplay-demo.gif)
+### Gameplay Demo
+![KrishnArcade Gameplay Demo](docs/screenshots/gameplay-demo.gif)
 
 ### Screenshots
 
@@ -273,46 +256,28 @@ KrishnArcade is a static Vite single-page app (`dist/`) requiring no backend ser
 
 ---
 
-## Project Documentation
+## 📖 Controls & Documentation Summary
 
-### Controls Reference (Desktop & Mobile)
+| Mini-Game | Desktop Controls | Mobile / Touch Controls |
+| :--- | :--- | :--- |
+| **Gokul Dash 3D** | `A`/`D` or `←`/`→` to switch lanes · `Space`/`W`/`↑` to jump | Swipe left/right to dodge · Swipe up to jump |
+| **Matka Smash 3D** | Click & drag slingshot to aim, release to throw | Touch drag slingshot & release |
+| **Dahi Handi 3D** | Select formation card · **Build & Climb!** · **Hint** (3 shared total) | Tap formation card · **Build & Climb!** |
+| **Makhan Chor** | `WASD`/Arrows to move · `F` to distract · Click tiles | Swipe, tap adjacent tiles, or D-pad |
+| **Kaliya Dodge 3D** | `WASD`/Arrows to hop across lotus pads | Swipe or tap adjacent lotus pads |
 
-| Mini-Game | Desktop Controls | Mobile / Touch Controls | Camera |
-| :--- | :--- | :--- | :--- |
-| **Gokul Dash 3D** | `A`/`D` or `←`/`→` to switch lanes · `Space`/`W`/`↑` to jump | Swipe left/right to dodge · Swipe up to jump | Follow runner |
-| **Matka Smash 3D** | Click & drag slingshot to aim, release to throw | Touch drag slingshot & release | Drag orbit / Reset |
-| **Dahi Handi 3D** | Click a formation card, then **Build & Climb!** · **Hint** button | Tap a formation card, then **Build & Climb!** | Drag orbit / Reset |
-| **Makhan Chor** | `WASD`/Arrows to move · `F` to toss distraction feather · Click tiles | Swipe, tap adjacent tiles, or on-screen D-pad | Drag orbit / Reset |
-| **Kaliya Dodge 3D** | `WASD`/Arrows to hop between adjacent lotus pads | Swipe or tap adjacent lotus pads | Drag orbit / Reset |
-
-### Economy, Hints, and Quality Tiers
-
-| System | Rule / Behavior |
-| :--- | :--- |
-| **Starter Balance** | `250` Golden Makhan Drops for every new profile and Guest session |
-| **Level Clear Reward** | Flat `+5` Golden Makhan Drops per level cleared (saved immediately) |
-| **Star Mastery** | Up to `3` stars per level (`150` stars max across 5 games × 10 levels) |
-| **Dahi Handi Hints** | Shared pool of `3` hints total per player across all 10 levels (persisted per username) |
-| **High Quality Mode** | `UnrealBloomPass` + `OutputPass`, soft shadows, full live 3D Vrindavan Hub courtyard |
-| **Low Quality Mode** | Direct rendering without bloom, lightweight Hub gradient fallback for high FPS |
-
-### Additional Repository Files
-
-- [`LICENSE`](LICENSE) — MIT License terms.
-- [`package.json`](package.json) — Dependency versions and npm scripts (`dev`, `build`, `preview`, `lint`, `clean`).
-- [`tsconfig.json`](tsconfig.json) — TypeScript strict compiler settings.
-- [`metadata.json`](metadata.json) — Application name and description metadata.
+Additional project docs: [`LICENSE`](LICENSE) · [`package.json`](package.json) · [`tsconfig.json`](tsconfig.json) · [`metadata.json`](metadata.json)
 
 ---
 
-## Credits and References
+## 🙏 Credits & References
 
-- **Ambient Background Music:** Bansuri flute track streamed via YouTube ([Watch on YouTube](https://www.youtube.com/watch?v=PW9bcDZ4hr0)), looped starting from `0:10`. All musical rights belong to the original creator/publisher.
-- **3D Rendering & Libraries:** [Three.js](https://threejs.org/), [React](https://react.dev/), [Tailwind CSS](https://tailwindcss.com/), [Vite](https://vite.dev/), and [Lucide Icons](https://lucide.dev/).
-- **Original Procedural Assets:** All 3D character models, courtyard environments, lotus pads, matkas, Govinda pyramids, procedural PBR surface textures, synthesized Web Audio API sound effects, and the scalloped lotus logo artwork (`public/logo.png`) were created specifically for KrishnArcade.
+- **Ambient Background Music:** Classical bansuri flute track streamed via YouTube ([Watch on YouTube](https://www.youtube.com/watch?v=PW9bcDZ4hr0)), looped starting from `0:10`. All musical rights belong to the original creator/publisher.
+- **Libraries & Frameworks:** [React](https://react.dev/), [Three.js](https://threejs.org/), [Tailwind CSS](https://tailwindcss.com/), [Vite](https://vite.dev/), and [Lucide Icons](https://lucide.dev/).
+- **Original Procedural Assets:** All 3D character models, courtyard environments, lotus pads, matkas, Govinda pyramids, procedural PBR textures, synthesized Web Audio API sound effects, and the custom scalloped lotus emblem (`public/logo.png`) were created specifically for KrishnArcade.
 
 ---
 
-## License
+## 📜 License
 
-This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for full details.
+This project is released under the **MIT License**. See [`LICENSE`](./LICENSE) for full details.
