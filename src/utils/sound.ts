@@ -254,7 +254,7 @@ export function stopAmbientMusic(): void {
   }
 }
 
-export function setMutedState(muted: boolean): void {
+export function setMutedState(muted: boolean, startSynth = false): void {
   cachedMuted = muted;
   try {
     localStorage.setItem(MUTE_KEY, String(muted));
@@ -264,7 +264,7 @@ export function setMutedState(muted: boolean): void {
 
   if (muted) {
     stopAmbientMusic();
-  } else {
+  } else if (startSynth) {
     startAmbientMusic();
   }
 }

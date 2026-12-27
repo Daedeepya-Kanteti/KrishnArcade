@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   RotateCcw,
   Trophy,
@@ -8,6 +8,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { FestiveBackdrop } from './components/FestiveBackdrop';
+import { BackgroundMusic } from './components/BackgroundMusic';
 import { NightSkyCanvas } from './components/NightSkyCanvas';
 import { PlayerNameModal } from './components/PlayerNameModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
@@ -31,10 +32,8 @@ import {
   saveActivePlayer,
 } from './utils/leaderboard';
 import {
-  isMutedState,
   playButtonTap,
   setMutedState,
-  startAmbientMusic,
   stopAmbientMusic,
 } from './utils/sound';
 import { ArcadeStats, loadStats, resetStats, saveStats } from './utils/storage';
@@ -43,32 +42,19 @@ type View = 'hub' | 'makhan' | 'bansuri' | 'dahi';
 
 export default function App() {
   const [view, setView] = useState<View>('hub');
-  const [muted, setMuted] = useState<boolean>(() => isMutedState());
+  // Start paused/muted until the user explicitly clicks the header Music/Mute button
+  const [muted, setMuted] = useState<boolean>(true);
   const [playerName, setPlayerName] = useState<string | null>(() => loadActivePlayer());
   const [showSwitchModal, setShowSwitchModal] = useState(false);
   const [stats, setStats] = useState<ArcadeStats>(() => loadStats(loadActivePlayer()));
   const [leaderboard, setLeaderboard] = useState<LeaderboardStore>(() => loadLeaderboard());
   const [leaderboardTab, setLeaderboardTab] = useState<LeaderboardGameId | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
-  const audioUnlockedRef = useRef(false);
 
-  // Gently start ambient Raag Bhupali bansuri music after the player's first interaction
+  // Ensure synth starts muted on initial mount and cleans up on unmount
   useEffect(() => {
-    const unlock = (e: Event) => {
-      if ((e.target as Element | null)?.closest?.('[data-mute-toggle]')) return;
-      if (audioUnlockedRef.current) return;
-      audioUnlockedRef.current = true;
-      if (!isMutedState()) {
-        startAmbientMusic();
-      }
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
-    };
-    window.addEventListener('pointerdown', unlock, { passive: true });
-    window.addEventListener('keydown', unlock, { passive: true });
+    setMutedState(true, false);
     return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
       stopAmbientMusic();
     };
   }, []);
@@ -76,8 +62,8 @@ export default function App() {
   const toggleMute = useCallback(() => {
     setMuted((prev) => {
       const next = !prev;
-      audioUnlockedRef.current = true;
-      setMutedState(next);
+      // Do not start the built-in synth directly; BackgroundMusic manages YT vs fallback
+      setMutedState(next, false);
       return next;
     });
   }, []);
@@ -88,10 +74,6 @@ export default function App() {
     setStats(loadStats(clean));
     setShowSwitchModal(false);
     setConfirmReset(false);
-    if (!audioUnlockedRef.current && !isMutedState()) {
-      audioUnlockedRef.current = true;
-      startAmbientMusic();
-    }
   }, []);
 
   const updateAndRecord = useCallback(
@@ -196,19 +178,19 @@ export default function App() {
     setLeaderboardTab(tab);
   }, []);
 
-  // First-load Player Name Gate over the softly animated 3D night sky
-  if (!playerName) {
-    return (
-      <div className="relative min-h-screen w-full overflow-hidden bg-[#07091e] text-cream">
-        <NightSkyCanvas />
-        <PlayerNameModal onConfirm={handleConfirmPlayerName} />
-      </div>
-    );
-  }
-
   return (
-    <div className="courtyard-bg relative min-h-screen w-full text-cream">
-      <FestiveBackdrop />
+    <>
+      {/* Persistent root-level audio-only YouTube background music player */}
+      <BackgroundMusic playing={!muted} />
+
+      {!playerName ? (
+        <div className="relative min-h-screen w-full overflow-hidden bg-[#07091e] text-cream">
+          <NightSkyCanvas />
+          <PlayerNameModal onConfirm={handleConfirmPlayerName} />
+        </div>
+      ) : (
+        <div className="courtyard-bg relative min-h-screen w-full text-cream">
+          <FestiveBackdrop />
 
       {view === 'hub' && (
         <div className="relative z-10 min-h-screen flex flex-col">
@@ -275,14 +257,19 @@ export default function App() {
                 type="button"
                 data-mute-toggle
                 onClick={toggleMute}
-                aria-label={muted ? 'Unmute audio' : 'Mute audio'}
-                title={muted ? 'Unmute audio' : 'Mute audio'}
-                className="arcade-btn arcade-btn-ghost inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg text-amber-200 shrink-0"
+                aria-label={muted ? 'Play flute music' : 'Mute flute music'}
+                title={muted ? 'Play flute music' : 'Mute flute music'}
+                className={`arcade-btn arcade-btn-ghost inline-flex h-[38px] items-center justify-center gap-1.5 rounded-lg shrink-0 whitespace-nowrap ${
+                  muted ? 'w-[38px] text-amber-200/80' : 'px-3 text-amber-200 border-amber-300/45'
+                }`}
               >
                 {muted ? (
                   <VolumeX className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <Volume2 className="h-4 w-4" aria-hidden="true" />
+                  <>
+                    <Volume2 className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
+                    <span className="text-xs font-semibold text-amber-200">♪ Flute</span>
+                  </>
                 )}
               </button>
             </div>
@@ -529,14 +516,16 @@ export default function App() {
         />
       )}
 
-      {leaderboardTab !== null && (
-        <LeaderboardModal
-          store={leaderboard}
-          currentPlayer={playerName}
-          initialTab={leaderboardTab}
-          onClose={() => setLeaderboardTab(null)}
-        />
+          {leaderboardTab !== null && (
+            <LeaderboardModal
+              store={leaderboard}
+              currentPlayer={playerName}
+              initialTab={leaderboardTab}
+              onClose={() => setLeaderboardTab(null)}
+            />
+          )}
+        </div>
       )}
-    </div>
+    </>
   );
 }

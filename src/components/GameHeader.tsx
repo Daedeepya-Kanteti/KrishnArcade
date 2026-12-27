@@ -143,14 +143,19 @@ export function GameHeader({
               type="button"
               data-mute-toggle
               onClick={onToggleMute}
-              aria-label={muted ? 'Unmute audio' : 'Mute audio'}
-              title={muted ? 'Unmute audio' : 'Mute audio'}
-              className="arcade-btn arcade-btn-ghost inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg text-amber-200 shrink-0"
+              aria-label={muted ? 'Play flute music' : 'Mute flute music'}
+              title={muted ? 'Play flute music' : 'Mute flute music'}
+              className={`arcade-btn arcade-btn-ghost inline-flex h-[34px] items-center justify-center gap-1.5 rounded-lg shrink-0 whitespace-nowrap ${
+                muted ? 'w-[34px] text-amber-200/75' : 'px-2.5 text-amber-200 border-amber-300/45'
+              }`}
             >
               {muted ? (
                 <VolumeX className="h-4 w-4" aria-hidden="true" />
               ) : (
-                <Volume2 className="h-4 w-4" aria-hidden="true" />
+                <>
+                  <Volume2 className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                  <span className="text-[11px] font-semibold text-amber-200">♪ Flute</span>
+                </>
               )}
             </button>
           </div>
