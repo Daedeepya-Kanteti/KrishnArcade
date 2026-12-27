@@ -9,13 +9,13 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { Camera, CheckCircle2, Lightbulb, Play, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
+import { Camera, CheckCircle2, Droplets, Lightbulb, Play, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelSelectModal, LevelGridEntry } from '../components/LevelSelectModal';
 import { ControlsCheatSheet } from '../components/ControlsCheatSheet';
 import { ShareScoreButton, StarRating } from '../components/StarRating';
 import { sfxPyramidTopple } from '../utils/sfx';
-import { countGameStars, isLowQuality } from '../utils/storage';
+import { countGameStars, isLowQuality, LEVEL_CLEAR_DROPS_REWARD } from '../utils/storage';
 import { createOrbitCameraRig, OrbitCameraRig } from '../three/cameraRig';
 import {
   buildDahiCourtyard,
@@ -61,6 +61,7 @@ interface DahiHandiProps {
   levelsCleared: number;
   levelStars?: Record<number, number>;
   festivalScore?: number;
+  makhanDrops?: number;
   hintsLeft: number;
   hintUnlockedLevels: number[];
   onUseHint: (levelNumber: number) => void;
@@ -176,6 +177,7 @@ export function DahiHandi({
   levelsCleared,
   levelStars,
   festivalScore = 0,
+  makhanDrops,
   hintsLeft,
   hintUnlockedLevels,
   onUseHint,
@@ -966,6 +968,7 @@ export function DahiHandi({
           statValue={`Tier ${targetFormation.rows.length}`}
           secondaryLabel="Level"
           secondaryValue={`${currentLevel.level} / ${DAHI_LEVELS.length}`}
+          makhanDrops={makhanDrops}
           playerName={playerName}
           muted={muted}
           onToggleMute={onToggleMute}
@@ -1201,8 +1204,12 @@ export function DahiHandi({
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-amber-200">
                 {phase === 'ALL_CLEAR' ? 'Royal Handi Champion!' : 'Handi Smashed!'}
               </h2>
-              <div className="mt-2">
+              <div className="mt-2 flex flex-col items-center gap-2">
                 <StarRating stars={lastStars} size="lg" />
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/65 bg-gradient-to-r from-amber-500/20 to-yellow-500/15 px-3 py-1 text-xs font-bold text-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.3)]">
+                  <Droplets className="h-3.5 w-3.5 text-amber-300 fill-amber-400/80" aria-hidden="true" />
+                  <span>+{LEVEL_CLEAR_DROPS_REWARD} Golden Makhan Drops</span>
+                </div>
               </div>
               <p className="mt-1.5 text-sm text-cream-muted">
                 {phase === 'ALL_CLEAR'

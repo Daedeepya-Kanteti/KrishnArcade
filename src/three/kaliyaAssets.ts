@@ -308,59 +308,97 @@ export function createGoldenFluteNote(glowTex: THREE.CanvasTexture): THREE.Group
   const group = new THREE.Group();
 
   const goldMat = new THREE.MeshStandardMaterial({
-    color: 0xfcd34d,
-    emissive: 0xf59e0b,
-    emissiveIntensity: 0.95,
-    roughness: 0.22,
-    metalness: 0.88,
+    color: 0xfbbf24,
+    emissive: 0x92400e,
+    emissiveIntensity: 0.28,
+    roughness: 0.34,
+    metalness: 0.55,
     flatShading: true,
   });
   const tealMat = new THREE.MeshStandardMaterial({
-    color: 0x5eead4,
-    emissive: 0x14b8a6,
-    emissiveIntensity: 1.0,
-    roughness: 0.25,
-    metalness: 0.4,
+    color: 0x2dd4bf,
+    emissive: 0x0f766e,
+    emissiveIntensity: 0.28,
+    roughness: 0.35,
+    metalness: 0.25,
+  });
+  const darkDetailMat = new THREE.MeshStandardMaterial({
+    color: 0x291a0a,
+    roughness: 0.8,
+    metalness: 0.1,
   });
 
-  // Miniature golden bamboo bansuri angled playfully
-  const flute = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.95, 7), goldMat);
-  flute.rotation.z = Math.PI / 2 - 0.35;
-  flute.position.y = 0.04;
-  group.add(flute);
+  // Crisp, clearly readable golden bamboo bansuri angled playfully
+  const fluteGroup = new THREE.Group();
+  fluteGroup.rotation.z = -0.32;
+  fluteGroup.position.y = 0.06;
 
-  [-0.22, 0.22].forEach((bx) => {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.018, 5, 8), tealMat);
+  const flute = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.082, 1.38, 10), goldMat);
+  flute.rotation.z = Math.PI / 2;
+  fluteGroup.add(flute);
+
+  // Contrasting teal silk bands near each end
+  [-0.42, 0.42].forEach((bx) => {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.094, 0.024, 6, 12), tealMat);
     band.rotation.y = Math.PI / 2;
-    band.rotation.z = -0.35;
-    band.position.set(bx, 0.04 + bx * -0.32, 0);
-    group.add(band);
+    band.position.x = bx;
+    fluteGroup.add(band);
   });
 
+  // Dark finger holes along the front and back for instant silhouette clarity
+  [-0.24, -0.08, 0.08, 0.24].forEach((hx) => {
+    const holeFront = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.04, 8), darkDetailMat);
+    holeFront.rotation.x = Math.PI / 2;
+    holeFront.position.set(hx, 0, 0.072);
+    fluteGroup.add(holeFront);
+
+    const holeBack = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.04, 8), darkDetailMat);
+    holeBack.rotation.x = Math.PI / 2;
+    holeBack.position.set(hx, 0, -0.072);
+    fluteGroup.add(holeBack);
+  });
+
+  // Decorative dark-gold end cap & small hanging teal tassel
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.07, 10), darkDetailMat);
+  cap.rotation.z = Math.PI / 2;
+  cap.position.x = -0.69;
+  fluteGroup.add(cap);
+
+  const tasselCord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.22, 6), tealMat);
+  tasselCord.position.set(0.56, -0.14, 0);
+  fluteGroup.add(tasselCord);
+  const tasselTip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 6), tealMat);
+  tasselTip.position.set(0.56, -0.3, 0);
+  fluteGroup.add(tasselTip);
+
+  group.add(fluteGroup);
+
+  // Subtle non-blinding locator ring beneath the flute
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.5, 0.028, 6, 20),
+    new THREE.TorusGeometry(0.62, 0.026, 6, 24),
     new THREE.MeshBasicMaterial({
-      color: 0xfde68a,
+      color: 0x5eead4,
       transparent: true,
-      opacity: 0.85,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.65,
       depthWrite: false,
     })
   );
   ring.rotation.x = Math.PI / 2;
+  ring.position.y = -0.26;
   group.add(ring);
 
+  // Very soft subtle glow so the flute stands out without washing out into glare
   const halo = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: glowTex,
-      color: 0xfcd34d,
+      color: 0xf59e0b,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.22,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
   );
-  halo.scale.set(1.85, 1.85, 1);
+  halo.scale.set(1.25, 1.25, 1);
   group.add(halo);
 
   return group;
@@ -384,8 +422,8 @@ export function createRiverLanternBuoy(glowTex: THREE.CanvasTexture): THREE.Grou
     new THREE.MeshStandardMaterial({
       color: 0xfff3c4,
       emissive: 0xffa726,
-      emissiveIntensity: 2.3,
-      roughness: 0.2,
+      emissiveIntensity: 1.15,
+      roughness: 0.25,
     })
   );
   flame.position.y = 0.24;
@@ -397,12 +435,12 @@ export function createRiverLanternBuoy(glowTex: THREE.CanvasTexture): THREE.Grou
       map: glowTex,
       color: 0xffc86b,
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.28,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
   );
-  halo.scale.set(2.2, 2.2, 1);
+  halo.scale.set(1.35, 1.35, 1);
   halo.position.y = 0.3;
   group.add(halo);
 

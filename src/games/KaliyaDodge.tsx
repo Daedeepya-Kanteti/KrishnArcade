@@ -6,13 +6,13 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { Camera, Play, Trophy, X } from 'lucide-react';
+import { Camera, Droplets, Play, Trophy, X } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelGridEntry, LevelSelectModal } from '../components/LevelSelectModal';
 import { ControlsCheatSheet } from '../components/ControlsCheatSheet';
 import { ShareScoreButton, StarRating } from '../components/StarRating';
 import { sfxWaterRippleHop } from '../utils/sfx';
-import { countGameStars, isLowQuality } from '../utils/storage';
+import { countGameStars, isLowQuality, LEVEL_CLEAR_DROPS_REWARD } from '../utils/storage';
 import {
   createCourtyardRenderer,
   createFloatingFireflies,
@@ -138,6 +138,7 @@ interface KaliyaDodgeProps {
   levelsCleared: number;
   levelStars?: Record<number, number>;
   festivalScore?: number;
+  makhanDrops?: number;
   muted: boolean;
   onToggleMute: () => void;
   sfxMuted?: boolean;
@@ -159,6 +160,7 @@ export function KaliyaDodge({
   levelsCleared,
   levelStars,
   festivalScore = 0,
+  makhanDrops,
   muted,
   onToggleMute,
   sfxMuted,
@@ -250,7 +252,7 @@ export function KaliyaDodge({
     const fogColor = 0x08132e;
     const studio = createCourtyardRenderer(container, fogColor, 0.036);
     const { renderer, scene, isSoftwareGl } = studio;
-    renderer.toneMappingExposure = 1.18;
+    renderer.toneMappingExposure = 0.94;
 
     const camera = new THREE.PerspectiveCamera(
       48,
@@ -273,9 +275,9 @@ export function KaliyaDodge({
       composer.addPass(new RenderPass(scene, camera));
       bloomPass = new UnrealBloomPass(
         new THREE.Vector2(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight)),
-        0.32,
-        0.44,
-        0.82
+        0.14,
+        0.3,
+        0.94
       );
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
@@ -291,10 +293,13 @@ export function KaliyaDodge({
 
     const glowTex = createGlowSpriteTexture();
 
-    // Dramatic three-point festival lighting + warm center lantern glow
-    setupThreePointFestivalLights(scene, isSoftwareGl, 9);
+    // Balanced nocturnal three-point lighting so the golden flute stays sharp and legible
+    const { moonKey, rimLight, warmBounce } = setupThreePointFestivalLights(scene, isSoftwareGl, 9);
+    warmBounce.intensity = 0.48;
+    moonKey.intensity = 1.05;
+    rimLight.intensity = 0.55;
 
-    const centerWarm = new THREE.PointLight(0xffb74d, 5.2, 18, 1.5);
+    const centerWarm = new THREE.PointLight(0xffb74d, 1.8, 14, 1.8);
     centerWarm.position.set(0, 3.8, 0);
     scene.add(centerWarm);
 
@@ -335,7 +340,7 @@ export function KaliyaDodge({
       roughness: 0.19,
       metalness: 0.72,
       emissive: 0x041226,
-      emissiveIntensity: 0.45,
+      emissiveIntensity: 0.28,
       flatShading: true,
     });
     const waterMesh = new THREE.Mesh(waterGeo, waterMat);
@@ -353,7 +358,7 @@ export function KaliyaDodge({
       buoy.position.set(bx, 0, bz);
       scene.add(buoy);
       if (i < 2) {
-        const l = new THREE.PointLight(0xffb74d, 3.8, 12, 1.8);
+        const l = new THREE.PointLight(0xffb74d, 1.4, 9, 2.0);
         l.position.set(bx, 0.9, bz);
         scene.add(l);
         buoyLights.push(l);
@@ -649,7 +654,7 @@ export function KaliyaDodge({
       const padIdx = candidates[Math.floor(Math.random() * candidates.length)];
       notePadIdx = padIdx;
       const pos = PAD_POSITIONS[padIdx];
-      fluteNoteMesh.position.set(pos.x, 0.72, pos.z);
+      fluteNoteMesh.position.set(pos.x, 0.95, pos.z);
       fluteNoteMesh.visible = true;
       spawnRipple(pos.x, pos.z, 0xfcd34d, 0.4, 1.85, 0.55);
     };
@@ -808,7 +813,7 @@ export function KaliyaDodge({
       });
 
       buoyLights.forEach((l, i) => {
-        l.intensity = 3.6 + Math.sin(elapsed * 4.2 + i * 2) * 0.55;
+        l.intensity = 1.35 + Math.sin(elapsed * 4.2 + i * 2) * 0.25;
       });
 
       // Animate Krishna hop arc or calm articulated breathing idle
@@ -835,8 +840,8 @@ export function KaliyaDodge({
 
       // Spin golden flute note if active
       if (fluteNoteMesh.visible && notePadIdx !== null) {
-        fluteNoteMesh.rotation.y += dt * 2.4;
-        fluteNoteMesh.position.y = 0.78 + Math.sin(elapsed * 3.8) * 0.14;
+        fluteNoteMesh.rotation.y += dt * 2.1;
+        fluteNoteMesh.position.y = 0.95 + Math.sin(elapsed * 3.6) * 0.12;
       }
 
       // Animate Kaliya serpent hoods (menacing sway + lunge pullback/strike)
@@ -1084,6 +1089,7 @@ export function KaliyaDodge({
           statValue={`${timeLeft.toFixed(1)}s`}
           secondaryLabel="Level"
           secondaryValue={`${currentLevel.level} / ${KALIYA_LEVELS.length}`}
+          makhanDrops={makhanDrops}
           playerName={playerName}
           muted={muted}
           onToggleMute={onToggleMute}
@@ -1216,8 +1222,12 @@ export function KaliyaDodge({
                 : 'River Survived!'}
             </h2>
             {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR') && (
-              <div className="mt-2">
+              <div className="mt-2 flex flex-col items-center gap-2">
                 <StarRating stars={lastStars} size="lg" />
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/65 bg-gradient-to-r from-amber-500/20 to-yellow-500/15 px-3 py-1 text-xs font-bold text-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.3)]">
+                  <Droplets className="h-3.5 w-3.5 text-amber-300 fill-amber-400/80" aria-hidden="true" />
+                  <span>+{LEVEL_CLEAR_DROPS_REWARD} Golden Makhan Drops</span>
+                </div>
               </div>
             )}
             <p className="mt-1.5 text-sm text-cream-muted tabular-nums">

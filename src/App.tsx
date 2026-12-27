@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Bell,
   BellOff,
+  Droplets,
   Gauge,
   Play,
   RotateCcw,
@@ -60,7 +61,9 @@ import {
   ArcadeStats,
   countGameStars,
   countTotalStars,
+  deletePlayerData,
   GUEST_PLAYER_ID,
+  LEVEL_CLEAR_DROPS_REWARD,
   loadQuality,
   loadStats,
   rememberPlayerProfile,
@@ -176,6 +179,21 @@ export default function App() {
     setConfirmReset(false);
   }, []);
 
+  const handleDeleteAccount = useCallback(() => {
+    deletePlayerData(activeStorageKey);
+    if (!isGuest && playerName) {
+      setLeaderboard(clearPlayerFromLeaderboard(playerName));
+    }
+    clearActivePlayer();
+    setPlayerName(null);
+    setIsGuest(false);
+    setEnteredAsGuest(false);
+    setStats(loadStats(null));
+    setShowSwitchModal(false);
+    setConfirmReset(false);
+    setView('hub');
+  }, [activeStorageKey, isGuest, playerName]);
+
   const updateAndRecord = useCallback(
     (
       game: Exclude<LeaderboardGameId, 'festival'>,
@@ -213,8 +231,7 @@ export default function App() {
     curr: ArcadeStats,
     game: GameIdKey,
     levelCleared: number,
-    stars: number | undefined,
-    deltaScore: number
+    stars: number | undefined
   ): Pick<ArcadeStats, 'levelStars' | 'makhanDrops'> => {
     if (levelCleared <= 0) {
       return { levelStars: curr.levelStars, makhanDrops: curr.makhanDrops };
@@ -230,12 +247,9 @@ export default function App() {
         [levelCleared]: bestStars,
       },
     };
-    const improvementBonus = bestStars > prevStars ? (bestStars - prevStars) * 15 : 0;
-    const scoreBonus = Math.min(40, Math.floor(Math.max(0, deltaScore) / 25));
-    const earnedDrops = 15 + clampedStars * 10 + levelCleared * 2 + improvementBonus + scoreBonus;
     return {
       levelStars: nextLevelStars,
-      makhanDrops: curr.makhanDrops + earnedDrops,
+      makhanDrops: curr.makhanDrops + LEVEL_CLEAR_DROPS_REWARD,
     };
   };
 
@@ -244,7 +258,7 @@ export default function App() {
       updateAndRecord(
         'makhan',
         (curr) => {
-          const rewards = applyStarsAndDrops(curr, 'makhan', levelReached, stars, deltaScore);
+          const rewards = applyStarsAndDrops(curr, 'makhan', levelReached, stars);
           return {
             ...curr,
             ...rewards,
@@ -265,7 +279,7 @@ export default function App() {
       updateAndRecord(
         'kaliya',
         (curr) => {
-          const rewards = applyStarsAndDrops(curr, 'kaliya', levelCleared, stars, deltaScore);
+          const rewards = applyStarsAndDrops(curr, 'kaliya', levelCleared, stars);
           return {
             ...curr,
             ...rewards,
@@ -292,7 +306,7 @@ export default function App() {
       updateAndRecord(
         'dahi',
         (curr) => {
-          const rewards = applyStarsAndDrops(curr, 'dahi', levelCleared, stars, deltaScore);
+          const rewards = applyStarsAndDrops(curr, 'dahi', levelCleared, stars);
           return {
             ...curr,
             ...rewards,
@@ -332,7 +346,7 @@ export default function App() {
       updateAndRecord(
         'gokul',
         (curr) => {
-          const rewards = applyStarsAndDrops(curr, 'gokul', levelCleared, stars, deltaScore);
+          const rewards = applyStarsAndDrops(curr, 'gokul', levelCleared, stars);
           return {
             ...curr,
             ...rewards,
@@ -353,7 +367,7 @@ export default function App() {
       updateAndRecord(
         'matka',
         (curr) => {
-          const rewards = applyStarsAndDrops(curr, 'matka', levelCleared, stars, deltaScore);
+          const rewards = applyStarsAndDrops(curr, 'matka', levelCleared, stars);
           return {
             ...curr,
             ...rewards,
@@ -490,7 +504,22 @@ export default function App() {
                 </strong>
               </div>
 
-              {/* Wardrobe / Golden Makhan Drops Button */}
+              {/* Dedicated Golden Makhan Drops Pill (opens Wardrobe directly) */}
+              <button
+                type="button"
+                onClick={() => {
+                  sfxModalToggle(true);
+                  setShowWardrobe(true);
+                }}
+                aria-label={`${stats.makhanDrops.toLocaleString()} Golden Makhan Drops — open Wardrobe`}
+                title="Golden Makhan Drops — click to open Wardrobe"
+                className="arcade-btn inline-flex items-center gap-1.5 rounded-full border border-amber-400/70 bg-gradient-to-r from-amber-500/20 to-yellow-500/15 px-3.5 py-1.5 text-xs sm:text-sm font-bold text-amber-200 tabular-nums whitespace-nowrap shrink-0 min-h-[38px] shadow-[0_0_14px_rgba(251,191,36,0.35)] hover:border-amber-300 hover:shadow-[0_0_20px_rgba(251,191,36,0.5)]"
+              >
+                <Droplets className="h-4 w-4 text-amber-300 fill-amber-400/85 drop-shadow-[0_0_6px_rgba(251,191,36,0.9)] shrink-0" aria-hidden="true" />
+                <span>{stats.makhanDrops.toLocaleString()} Drops</span>
+              </button>
+
+              {/* Wardrobe Button */}
               <button
                 type="button"
                 onClick={() => {
@@ -502,10 +531,6 @@ export default function App() {
               >
                 <Sparkles className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
                 <span className="hidden sm:inline">Wardrobe</span>
-                <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/15 border border-amber-300/30 px-1.5 py-0.5 text-[11px] font-bold text-amber-200 tabular-nums">
-                  <span aria-hidden="true">🧈</span>
-                  {stats.makhanDrops}
-                </span>
               </button>
 
               {/* Leaderboard Button */}
@@ -909,6 +934,7 @@ export default function App() {
           levelsCleared={stats.makhanLevelsCleared}
           levelStars={stats.levelStars.makhan}
           festivalScore={stats.festivalScore}
+          makhanDrops={stats.makhanDrops}
           muted={muted}
           onToggleMute={toggleMute}
           sfxMuted={sfxMuted}
@@ -928,6 +954,7 @@ export default function App() {
           levelsCleared={stats.kaliyaLevelsCleared}
           levelStars={stats.levelStars.kaliya}
           festivalScore={stats.festivalScore}
+          makhanDrops={stats.makhanDrops}
           muted={muted}
           onToggleMute={toggleMute}
           sfxMuted={sfxMuted}
@@ -947,6 +974,7 @@ export default function App() {
           levelsCleared={stats.dahiLevelsCleared}
           levelStars={stats.levelStars.dahi}
           festivalScore={stats.festivalScore}
+          makhanDrops={stats.makhanDrops}
           hintsLeft={stats.dahiHintsLeft}
           hintUnlockedLevels={stats.dahiHintUsedLevels}
           onUseHint={handleDahiUseHint}
@@ -969,6 +997,7 @@ export default function App() {
           levelsCleared={stats.gokulLevelsCleared}
           levelStars={stats.levelStars.gokul}
           festivalScore={stats.festivalScore}
+          makhanDrops={stats.makhanDrops}
           muted={muted}
           onToggleMute={toggleMute}
           sfxMuted={sfxMuted}
@@ -988,6 +1017,7 @@ export default function App() {
           levelsCleared={stats.matkaLevelsCleared}
           levelStars={stats.levelStars.matka}
           festivalScore={stats.festivalScore}
+          makhanDrops={stats.makhanDrops}
           muted={muted}
           onToggleMute={toggleMute}
           sfxMuted={sfxMuted}
@@ -1007,6 +1037,7 @@ export default function App() {
           onConfirm={handleConfirmPlayerName}
           onPlayAsGuest={handlePlayAsGuest}
           onSignOut={handleSignOut}
+          onDeleteAccount={handleDeleteAccount}
           onCancel={() => setShowSwitchModal(false)}
         />
       )}

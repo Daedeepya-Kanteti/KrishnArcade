@@ -4,6 +4,7 @@ import {
   Bell,
   BellOff,
   Compass,
+  Droplets,
   Grid2X2,
   Play,
   RotateCcw,
@@ -18,7 +19,7 @@ import { LevelGridEntry, LevelSelectModal } from '../components/LevelSelectModal
 import { ControlsCheatSheet } from '../components/ControlsCheatSheet';
 import { ShareScoreButton, StarRating } from '../components/StarRating';
 import { isSfxMuted, setSfxMuted, sfxSlingshotCreak } from '../utils/sfx';
-import { countGameStars, isLowQuality } from '../utils/storage';
+import { countGameStars, isLowQuality, LEVEL_CLEAR_DROPS_REWARD } from '../utils/storage';
 import { createOrbitCameraRig, OrbitCameraRig } from '../three/cameraRig';
 import {
   buildMatkaCourtyard,
@@ -56,6 +57,7 @@ interface MatkaSmashProps {
   levelsCleared: number;
   levelStars?: Record<number, number>;
   festivalScore?: number;
+  makhanDrops?: number;
   muted: boolean;
   onToggleMute: () => void;
   sfxMuted?: boolean;
@@ -118,6 +120,7 @@ export function MatkaSmash({
   levelsCleared,
   levelStars,
   festivalScore = 0,
+  makhanDrops,
   muted,
   onToggleMute,
   sfxMuted,
@@ -992,6 +995,15 @@ export function MatkaSmash({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {makhanDrops !== undefined && (
+            <div
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-amber-400/70 bg-gradient-to-r from-amber-500/20 to-yellow-500/15 px-2.5 text-xs font-bold text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.3)] tabular-nums shrink-0"
+              title="Golden Makhan Drops"
+            >
+              <Droplets className="h-3.5 w-3.5 text-amber-300 fill-amber-400/80 shrink-0" aria-hidden="true" />
+              <span>{makhanDrops.toLocaleString()}</span>
+            </div>
+          )}
           <div className="hidden md:flex items-center gap-1.5 text-xs text-cream-muted">
             <button
               type="button"
@@ -1145,8 +1157,12 @@ export function MatkaSmash({
                 {phase === 'won' ? 'Courtyard Smashed!' : 'Out of Throws'}
               </h2>
               {phase === 'won' && (
-                <div className="mt-2">
+                <div className="mt-2 flex flex-col items-center gap-2">
                   <StarRating stars={lastStars} size="lg" />
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/65 bg-gradient-to-r from-amber-500/20 to-yellow-500/15 px-3 py-1 text-xs font-bold text-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.3)]">
+                    <Droplets className="h-3.5 w-3.5 text-amber-300 fill-amber-400/80" aria-hidden="true" />
+                    <span>+{LEVEL_CLEAR_DROPS_REWARD} Golden Makhan Drops</span>
+                  </div>
                 </div>
               )}
               <p className="mt-1 text-xs sm:text-sm text-cream-muted">

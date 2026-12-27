@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Droplets,
   Play,
   Shield,
   Trophy,
@@ -19,7 +20,7 @@ import { GameHeader } from '../components/GameHeader';
 import { LevelGridEntry, LevelSelectModal } from '../components/LevelSelectModal';
 import { ControlsCheatSheet } from '../components/ControlsCheatSheet';
 import { ShareScoreButton, StarRating } from '../components/StarRating';
-import { countGameStars, isLowQuality } from '../utils/storage';
+import { countGameStars, isLowQuality, LEVEL_CLEAR_DROPS_REWARD } from '../utils/storage';
 import {
   createCourtyardRenderer,
   createFloatingFireflies,
@@ -175,6 +176,7 @@ interface GokulDashProps {
   levelsCleared: number;
   levelStars?: Record<number, number>;
   festivalScore?: number;
+  makhanDrops?: number;
   muted: boolean;
   onToggleMute: () => void;
   sfxMuted?: boolean;
@@ -196,6 +198,7 @@ export function GokulDash({
   levelsCleared,
   levelStars,
   festivalScore = 0,
+  makhanDrops,
   muted,
   onToggleMute,
   sfxMuted,
@@ -1247,6 +1250,7 @@ export function GokulDash({
           statValue={`${potsCollected}/${currentLevel.targetPots}`}
           secondaryLabel="Level"
           secondaryValue={`${currentLevel.level} / ${DASH_LEVELS.length}`}
+          makhanDrops={makhanDrops}
           playerName={playerName}
           muted={muted}
           onToggleMute={onToggleMute}
@@ -1431,8 +1435,12 @@ export function GokulDash({
                 : 'Dash Complete!'}
             </h2>
             {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR') && (
-              <div className="mt-2">
+              <div className="mt-2 flex flex-col items-center gap-2">
                 <StarRating stars={lastStars} size="lg" />
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/65 bg-gradient-to-r from-amber-500/20 to-yellow-500/15 px-3 py-1 text-xs font-bold text-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.3)]">
+                  <Droplets className="h-3.5 w-3.5 text-amber-300 fill-amber-400/80" aria-hidden="true" />
+                  <span>+{LEVEL_CLEAR_DROPS_REWARD} Golden Makhan Drops</span>
+                </div>
               </div>
             )}
             <p className="mt-1.5 text-sm text-cream-muted tabular-nums">

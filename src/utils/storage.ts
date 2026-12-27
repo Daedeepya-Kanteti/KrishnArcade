@@ -77,6 +77,9 @@ function emptyStarsMap(): LevelStarsMap {
   return { makhan: {}, kaliya: {}, dahi: {}, gokul: {}, matka: {} };
 }
 
+export const DEFAULT_MAKHAN_DROPS = 250;
+export const LEVEL_CLEAR_DROPS_REWARD = 5;
+
 const DEFAULT_STATS: ArcadeStats = {
   festivalScore: 0,
   makhanLevelsCleared: 0,
@@ -92,7 +95,7 @@ const DEFAULT_STATS: ArcadeStats = {
   gokulBestScore: 0,
   matkaLevelsCleared: 0,
   matkaBestScore: 0,
-  makhanDrops: 0,
+  makhanDrops: DEFAULT_MAKHAN_DROPS,
   unlockedCosmetics: ['classic'],
   equippedCosmetic: 'classic',
   levelStars: emptyStarsMap(),
@@ -203,9 +206,11 @@ function sanitizeStats(parsed: Partial<ArcadeStats> | null | undefined): ArcadeS
     matkaLevelsCleared: clampLevel(parsed.matkaLevelsCleared),
     matkaBestScore: Number.isFinite(parsed.matkaBestScore) ? Number(parsed.matkaBestScore) : 0,
     makhanDrops:
-      Number.isFinite(parsed.makhanDrops) && Number(parsed.makhanDrops) >= 0
+      parsed.makhanDrops === undefined || parsed.makhanDrops === null
+        ? DEFAULT_MAKHAN_DROPS
+        : Number.isFinite(parsed.makhanDrops) && Number(parsed.makhanDrops) >= 0
         ? Math.floor(Number(parsed.makhanDrops))
-        : 0,
+        : DEFAULT_MAKHAN_DROPS,
     unlockedCosmetics,
     equippedCosmetic,
     levelStars: sanitizeLevelStars(parsed.levelStars),
@@ -358,7 +363,37 @@ export function saveStats(stats: ArcadeStats, playerName?: string | null): void 
 }
 
 export function resetStats(playerName?: string | null): ArcadeStats {
-  const fresh = { ...DEFAULT_STATS };
+  const fresh = {
+    ...DEFAULT_STATS,
+    dahiHintUsedLevels: [],
+    unlockedCosmetics: ['classic'] as CosmeticId[],
+    levelStars: emptyStarsMap(),
+  };
   saveStats(fresh, playerName);
   return fresh;
+}
+
+export function deletePlayerData(playerName?: string | null): void {
+  try {
+    const id =
+      !playerName || playerName === GUEST_PLAYER_ID
+        ? GUEST_PLAYER_ID
+        : normalizePlayerId(playerName);
+    const map = loadPlayerMap();
+    if (Object.prototype.hasOwnProperty.call(map, id)) {
+      delete map[id];
+      savePlayerMap(map);
+    }
+    if (id === GUEST_PLAYER_ID) {
+      localStorage.removeItem(STORAGE_KEY);
+    } else {
+      const names = loadProfileNames();
+      if (Object.prototype.hasOwnProperty.call(names, id)) {
+        delete names[id];
+        saveProfileNames(names);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
 }

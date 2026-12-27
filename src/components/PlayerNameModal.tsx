@@ -2,7 +2,7 @@
 // and whenever a player clicks "Sign In", "Switch Player", or "Sign Out".
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { LogOut, Sparkles, UserCheck, UserRound, X } from 'lucide-react';
+import { LogOut, Sparkles, Trash2, UserCheck, UserRound, X } from 'lucide-react';
 import { PeacockFeatherIcon } from './FestiveArtwork';
 import { sanitizeUsername } from '../utils/leaderboard';
 import { listSavedPlayers } from '../utils/storage';
@@ -15,6 +15,7 @@ interface PlayerNameModalProps {
   onConfirm: (username: string) => void;
   onPlayAsGuest: () => void;
   onSignOut?: () => void;
+  onDeleteAccount?: () => void;
   onCancel?: () => void;
 }
 
@@ -25,11 +26,14 @@ export function PlayerNameModal({
   onConfirm,
   onPlayAsGuest,
   onSignOut,
+  onDeleteAccount,
   onCancel,
 }: PlayerNameModalProps) {
   const [name, setName] = useState(isGuest ? '' : initialName);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const accountDisplayName = isGuest ? 'Guest' : initialName || 'Guest';
 
   const savedPlayers = useMemo(() => listSavedPlayers(), []);
 
@@ -111,7 +115,7 @@ export function PlayerNameModal({
               type="text"
               maxLength={20}
               autoComplete="username"
-              placeholder="e.g. Kanha, Radha, Arjun..."
+              placeholder="e.g. VrindavanPlayer, LotusRunner..."
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -184,19 +188,69 @@ export function PlayerNameModal({
           </div>
         )}
 
-        {canCancel && !isGuest && onSignOut && (
-          <div className="mt-4 flex justify-center">
-            <button
-              type="button"
-              onClick={() => {
-                playButtonTap();
-                onSignOut();
-              }}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-orange-300/90 hover:text-orange-200 transition-colors"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Sign Out to Guest</span>
-            </button>
+        {canCancel && (onSignOut || onDeleteAccount) && (
+          <div className="mt-4 pt-3 border-t border-white/10">
+            {!confirmDelete ? (
+              <div className="flex flex-wrap items-center justify-center gap-4">
+                {!isGuest && onSignOut && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playButtonTap();
+                      onSignOut();
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-200/85 hover:text-amber-100 transition-colors"
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Sign Out to Guest</span>
+                  </button>
+                )}
+                {onDeleteAccount && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playButtonTap();
+                      setConfirmDelete(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/35 bg-red-500/10 hover:bg-red-500/20 px-2.5 py-1 text-xs font-medium text-red-300 hover:text-red-200 transition-colors"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Delete Account</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-red-400/45 bg-red-950/55 p-3 text-center">
+                <p className="text-xs text-red-100 leading-relaxed">
+                  Are you sure you want to permanently delete{' '}
+                  <strong className="text-white">{accountDisplayName}&apos;s</strong> progress,
+                  drops, stars, and Wardrobe unlocks?
+                </p>
+                <div className="mt-2.5 flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playButtonTap();
+                      setConfirmDelete(false);
+                    }}
+                    className="arcade-btn rounded-lg border border-white/15 bg-white/8 hover:bg-white/15 px-3 py-1.5 text-xs font-medium text-cream"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playButtonTap();
+                      setConfirmDelete(false);
+                      onDeleteAccount?.();
+                    }}
+                    className="arcade-btn rounded-lg border border-red-400/60 bg-red-600/85 hover:bg-red-500 px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    Delete Permanently
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

@@ -77,40 +77,40 @@ function buildSeedStore(): LeaderboardStore {
   const h = 3600 * 1000;
   return {
     festival: [
-      { playerId: 'radhika', username: 'Radhika', score: 6420, highestLevel: 24, updatedAt: now - h * 5, isDemo: true },
-      { playerId: 'aarav', username: 'Aarav', score: 4850, highestLevel: 19, updatedAt: now - h * 14, isDemo: true },
-      { playerId: 'meera', username: 'Meera', score: 3720, highestLevel: 15, updatedAt: now - h * 26, isDemo: true },
-      { playerId: 'devansh', username: 'Devansh', score: 2140, highestLevel: 9, updatedAt: now - h * 40, isDemo: true },
+      { playerId: 'vrindavanplayer', username: 'VrindavanPlayer', score: 6420, highestLevel: 24, updatedAt: now - h * 5, isDemo: true },
+      { playerId: 'gokulchampion', username: 'GokulChampion', score: 4850, highestLevel: 19, updatedAt: now - h * 14, isDemo: true },
+      { playerId: 'makhanmaster', username: 'MakhanMaster', score: 3720, highestLevel: 15, updatedAt: now - h * 26, isDemo: true },
+      { playerId: 'lotusrunner', username: 'LotusRunner', score: 2140, highestLevel: 9, updatedAt: now - h * 40, isDemo: true },
     ],
     makhan: [
-      { playerId: 'radhika', username: 'Radhika', score: 2680, highestLevel: 9, updatedAt: now - h * 5, isDemo: true },
-      { playerId: 'aarav', username: 'Aarav', score: 1940, highestLevel: 7, updatedAt: now - h * 16, isDemo: true },
-      { playerId: 'meera', username: 'Meera', score: 1380, highestLevel: 5, updatedAt: now - h * 28, isDemo: true },
-      { playerId: 'devansh', username: 'Devansh', score: 740, highestLevel: 3, updatedAt: now - h * 42, isDemo: true },
+      { playerId: 'makhanmaster', username: 'MakhanMaster', score: 2680, highestLevel: 9, updatedAt: now - h * 5, isDemo: true },
+      { playerId: 'vrindavanplayer', username: 'VrindavanPlayer', score: 1940, highestLevel: 7, updatedAt: now - h * 16, isDemo: true },
+      { playerId: 'gokulchampion', username: 'GokulChampion', score: 1380, highestLevel: 5, updatedAt: now - h * 28, isDemo: true },
+      { playerId: 'lotusrunner', username: 'LotusRunner', score: 740, highestLevel: 3, updatedAt: now - h * 42, isDemo: true },
     ],
     kaliya: [
-      { playerId: 'meera', username: 'Meera', score: 2180, highestLevel: 8, updatedAt: now - h * 7, isDemo: true },
-      { playerId: 'radhika', username: 'Radhika', score: 1840, highestLevel: 7, updatedAt: now - h * 15, isDemo: true },
-      { playerId: 'aarav', username: 'Aarav', score: 1320, highestLevel: 5, updatedAt: now - h * 26, isDemo: true },
-      { playerId: 'devansh', username: 'Devansh', score: 780, highestLevel: 3, updatedAt: now - h * 41, isDemo: true },
+      { playerId: 'lotusrunner', username: 'LotusRunner', score: 2180, highestLevel: 8, updatedAt: now - h * 7, isDemo: true },
+      { playerId: 'vrindavanplayer', username: 'VrindavanPlayer', score: 1840, highestLevel: 7, updatedAt: now - h * 15, isDemo: true },
+      { playerId: 'gokulchampion', username: 'GokulChampion', score: 1320, highestLevel: 5, updatedAt: now - h * 26, isDemo: true },
+      { playerId: 'makhanmaster', username: 'MakhanMaster', score: 780, highestLevel: 3, updatedAt: now - h * 41, isDemo: true },
     ],
     dahi: [
-      { playerId: 'aarav', username: 'Aarav', score: 2340, highestLevel: 8, updatedAt: now - h * 6, isDemo: true },
-      { playerId: 'radhika', username: 'Radhika', score: 2090, highestLevel: 7, updatedAt: now - h * 12, isDemo: true },
-      { playerId: 'devansh', username: 'Devansh', score: 1180, highestLevel: 4, updatedAt: now - h * 22, isDemo: true },
-      { playerId: 'meera', username: 'Meera', score: 890, highestLevel: 3, updatedAt: now - h * 36, isDemo: true },
+      { playerId: 'gokulchampion', username: 'GokulChampion', score: 2340, highestLevel: 8, updatedAt: now - h * 6, isDemo: true },
+      { playerId: 'vrindavanplayer', username: 'VrindavanPlayer', score: 2090, highestLevel: 7, updatedAt: now - h * 12, isDemo: true },
+      { playerId: 'makhanmaster', username: 'MakhanMaster', score: 1180, highestLevel: 4, updatedAt: now - h * 22, isDemo: true },
+      { playerId: 'lotusrunner', username: 'LotusRunner', score: 890, highestLevel: 3, updatedAt: now - h * 36, isDemo: true },
     ],
     gokul: [
-      { playerId: 'radhika', username: 'Radhika', score: 2840, highestLevel: 8, updatedAt: now - h * 4, isDemo: true },
-      { playerId: 'devansh', username: 'Devansh', score: 1960, highestLevel: 6, updatedAt: now - h * 11, isDemo: true },
-      { playerId: 'aarav', username: 'Aarav', score: 1420, highestLevel: 5, updatedAt: now - h * 20, isDemo: true },
-      { playerId: 'meera', username: 'Meera', score: 920, highestLevel: 3, updatedAt: now - h * 34, isDemo: true },
+      { playerId: 'vrindavanplayer', username: 'VrindavanPlayer', score: 2840, highestLevel: 8, updatedAt: now - h * 4, isDemo: true },
+      { playerId: 'lotusrunner', username: 'LotusRunner', score: 1960, highestLevel: 6, updatedAt: now - h * 11, isDemo: true },
+      { playerId: 'gokulchampion', username: 'GokulChampion', score: 1420, highestLevel: 5, updatedAt: now - h * 20, isDemo: true },
+      { playerId: 'makhanmaster', username: 'MakhanMaster', score: 920, highestLevel: 3, updatedAt: now - h * 34, isDemo: true },
     ],
     matka: [
-      { playerId: 'radhika', username: 'Radhika', score: 2640, highestLevel: 8, updatedAt: now - h * 3, isDemo: true },
-      { playerId: 'aarav', username: 'Aarav', score: 2120, highestLevel: 7, updatedAt: now - h * 9, isDemo: true },
-      { playerId: 'meera', username: 'Meera', score: 1540, highestLevel: 5, updatedAt: now - h * 18, isDemo: true },
-      { playerId: 'devansh', username: 'Devansh', score: 920, highestLevel: 3, updatedAt: now - h * 31, isDemo: true },
+      { playerId: 'vrindavanplayer', username: 'VrindavanPlayer', score: 2640, highestLevel: 8, updatedAt: now - h * 3, isDemo: true },
+      { playerId: 'gokulchampion', username: 'GokulChampion', score: 2120, highestLevel: 7, updatedAt: now - h * 9, isDemo: true },
+      { playerId: 'makhanmaster', username: 'MakhanMaster', score: 1540, highestLevel: 5, updatedAt: now - h * 18, isDemo: true },
+      { playerId: 'lotusrunner', username: 'LotusRunner', score: 920, highestLevel: 3, updatedAt: now - h * 31, isDemo: true },
     ],
   };
 }
@@ -143,13 +143,18 @@ export function loadLeaderboard(): LeaderboardStore {
       return seed;
     }
     const parsed = parsedRaw as Partial<LeaderboardStore>;
+    const mergeSeed = (saved: LeaderboardEntry[] | undefined, fallback: LeaderboardEntry[]) => {
+      if (!isValidEntryArray(saved)) return sortEntries(fallback);
+      const realEntries = saved.filter((e) => !e.isDemo);
+      return sortEntries([...realEntries, ...fallback]);
+    };
     return {
-      festival: sortEntries(isValidEntryArray(parsed.festival) ? parsed.festival : seed.festival),
-      makhan: sortEntries(isValidEntryArray(parsed.makhan) ? parsed.makhan : seed.makhan),
-      kaliya: sortEntries(isValidEntryArray(parsed.kaliya) ? parsed.kaliya : seed.kaliya),
-      dahi: sortEntries(isValidEntryArray(parsed.dahi) ? parsed.dahi : seed.dahi),
-      gokul: sortEntries(isValidEntryArray(parsed.gokul) ? parsed.gokul : seed.gokul),
-      matka: sortEntries(isValidEntryArray(parsed.matka) ? parsed.matka : seed.matka),
+      festival: mergeSeed(parsed.festival, seed.festival),
+      makhan: mergeSeed(parsed.makhan, seed.makhan),
+      kaliya: mergeSeed(parsed.kaliya, seed.kaliya),
+      dahi: mergeSeed(parsed.dahi, seed.dahi),
+      gokul: mergeSeed(parsed.gokul, seed.gokul),
+      matka: mergeSeed(parsed.matka, seed.matka),
     };
   } catch {
     return buildSeedStore();

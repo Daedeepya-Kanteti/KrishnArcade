@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Lock, Sparkles, X } from 'lucide-react';
+import { Check, Droplets, Lock, Sparkles, X } from 'lucide-react';
 import { COSMETICS, type CosmeticId } from '../utils/cosmetics';
 import { sfxButtonTap, sfxWardrobeEquip } from '../utils/sfx';
 
@@ -62,8 +62,8 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
           </div>
         </div>
 
-        <div className="mt-4 mb-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-400/15 border border-amber-300/40 text-amber-100 text-xs font-semibold">
-          <span aria-hidden="true">🧈</span>
+        <div className="mt-4 mb-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-amber-400/70 bg-gradient-to-r from-amber-500/20 to-yellow-500/15 text-amber-100 text-xs font-bold shadow-[0_0_14px_rgba(251,191,36,0.35)] tabular-nums">
+          <Droplets className="w-4 h-4 text-amber-300 fill-amber-400/80 shrink-0" aria-hidden="true" />
           <span>{drops.toLocaleString()} Golden Makhan Drops</span>
         </div>
 

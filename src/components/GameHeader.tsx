@@ -3,7 +3,7 @@
 // leaderboard button, and mute toggle neatly above the 3D scene with zero overlap.
 
 import React from 'react';
-import { ArrowLeft, Bell, BellOff, Grid3X3, Trophy, User, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Bell, BellOff, Droplets, Grid3X3, Trophy, User, Volume2, VolumeX } from 'lucide-react';
 import { playButtonTap } from '../utils/sound';
 import { isSfxMuted, setSfxMuted } from '../utils/sfx';
 
@@ -14,6 +14,7 @@ interface GameHeaderProps {
   statValue: string | number;
   secondaryLabel?: string;
   secondaryValue?: string | number;
+  makhanDrops?: number;
   playerName?: string;
   muted: boolean;
   onToggleMute: () => void;
@@ -34,6 +35,7 @@ export function GameHeader({
   statValue,
   secondaryLabel,
   secondaryValue,
+  makhanDrops,
   playerName,
   muted,
   onToggleMute,
@@ -105,6 +107,17 @@ export function GameHeader({
                 <strong className="font-semibold text-amber-300">{statValue}</strong>
               </span>
             </div>
+
+            {typeof makhanDrops === 'number' && (
+              <div
+                aria-label={`${makhanDrops.toLocaleString()} Golden Makhan Drops`}
+                title="Golden Makhan Drops"
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-400/65 bg-gradient-to-r from-amber-500/20 to-yellow-500/15 px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-amber-200 tabular-nums whitespace-nowrap min-h-[34px] shadow-[0_0_12px_rgba(251,191,36,0.28)]"
+              >
+                <Droplets className="h-3.5 w-3.5 text-amber-300 fill-amber-400/80 drop-shadow-[0_0_5px_rgba(251,191,36,0.85)] shrink-0" aria-hidden="true" />
+                <span>{makhanDrops.toLocaleString()}</span>
+              </div>
+            )}
 
             {playerName && (
               <button
