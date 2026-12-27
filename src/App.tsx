@@ -31,7 +31,8 @@ export default function App() {
 
   // Gently start ambient bansuri music after the player's first interaction
   useEffect(() => {
-    const unlock = () => {
+    const unlock = (e: Event) => {
+      if ((e.target as Element | null)?.closest?.('[data-mute-toggle]')) return;
       if (audioUnlockedRef.current) return;
       audioUnlockedRef.current = true;
       if (!isMutedState()) {
@@ -144,6 +145,7 @@ export default function App() {
 
               <button
                 type="button"
+                data-mute-toggle
                 onClick={toggleMute}
                 aria-label={muted ? 'Unmute audio' : 'Mute audio'}
                 title={muted ? 'Unmute audio' : 'Mute audio'}
@@ -196,13 +198,13 @@ export default function App() {
                 </div>
                 <div className="p-5 sm:p-6 flex flex-col flex-1">
                   <div className="text-xs font-medium text-amber-200/85 mb-1.5">
-                    Stealth Puzzle · 3 Levels
+                    3D Isometric Stealth · 3 Levels
                   </div>
                   <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
                     Makhan Chor
                   </h2>
                   <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
-                    Sneak across the courtyard past Yashoda and the Gopis to claim the golden butter pot.
+                    Guide low-poly Krishna across the sandstone courtyard to claim the golden butter pot.
                   </p>
                   <div className="mt-5 pt-4 border-t border-amber-300/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
@@ -234,13 +236,13 @@ export default function App() {
                 </div>
                 <div className="p-5 sm:p-6 flex flex-col flex-1">
                   <div className="text-xs font-medium text-teal-200/90 mb-1.5">
-                    Musical Memory · 5 Flute Notes
+                    3D Lotus Mandala · 5 Flute Notes
                   </div>
                   <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
                     Bansuri Echo
                   </h2>
                   <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
-                    Echo the glowing Raas mandala by repeating soothing pentatonic bansuri sequences.
+                    Echo glowing 3D lotus petals floating above a reflective moonlit courtyard pool.
                   </p>
                   <div className="mt-5 pt-4 border-t border-teal-300/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
@@ -272,13 +274,13 @@ export default function App() {
                 </div>
                 <div className="p-5 sm:p-6 flex flex-col flex-1">
                   <div className="text-xs font-medium text-orange-200/90 mb-1.5">
-                    Timing Stacker · 7 Tiers
+                    3D Timing Stacker · 7 Tiers
                   </div>
                   <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
                     Dahi Handi
                   </h2>
                   <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
-                    Time each sliding tier of Govindas to build the pyramid and smash the hanging pot.
+                    Stack sliding 3D Govinda tiers to smash the swinging clay Handi pot in confetti.
                   </p>
                   <div className="mt-5 pt-4 border-t border-orange-400/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">

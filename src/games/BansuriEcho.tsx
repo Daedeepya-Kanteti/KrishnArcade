@@ -1,8 +1,15 @@
-// Game 2: Bansuri Echo — Musical Memory Raas Mandala with concentric ripples & glowing ember trails.
+// Game 2: Bansuri Echo 3D — Floating Low-Poly Lotus Mandala over a Reflective Courtyard Pool.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
 import { GameHeader } from '../components/GameHeader';
-import { BansuriIcon } from '../components/FestiveArtwork';
+import {
+  createCourtyardRenderer,
+  createFloatingFireflies,
+  createLanternPillar,
+  createTwinklingStars,
+  setupCourtyardLights,
+} from '../three/sceneUtils';
 import {
   playButtonTap,
   playCaughtSound,
@@ -16,49 +23,54 @@ interface PetalMeta {
   index: number;
   label: string;
   keyHint: string;
-  base: string;
-  glow: string;
-  stroke: string;
-  angle: number;
-}
-
-interface RippleEvent {
-  id: number;
-  xPct: number;
-  yPct: number;
-  color: string;
-}
-
-interface EmberParticle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  maxLife: number;
-  size: number;
-  color: string;
+  color: number;
+  emissive: number;
+  cssColor: string;
 }
 
 const PETALS: PetalMeta[] = [
-  { index: 0, label: 'Sa', keyHint: '1', base: '#D97706', glow: '#FCD34D', stroke: '#FEF3C7', angle: 0 },
-  { index: 1, label: 'Re', keyHint: '2', base: '#0D9488', glow: '#5EEAD4', stroke: '#CCFBF1', angle: 72 },
-  { index: 2, label: 'Ga', keyHint: '3', base: '#EA580C', glow: '#FDBA74', stroke: '#FFEDD5', angle: 144 },
-  { index: 3, label: 'Pa', keyHint: '4', base: '#BE185D', glow: '#F9A8D4', stroke: '#FCE7F3', angle: 216 },
-  { index: 4, label: 'Dha', keyHint: '5', base: '#4F46E5', glow: '#A5B4FC', stroke: '#E0E7FF', angle: 288 },
+  { index: 0, label: 'Sa', keyHint: '1', color: 0xf59e0b, emissive: 0xfbbf24, cssColor: '#F59E0B' },
+  { index: 1, label: 'Re', keyHint: '2', color: 0x0d9488, emissive: 0x2dd4bf, cssColor: '#14B8A6' },
+  { index: 2, label: 'Ga', keyHint: '3', color: 0xea580c, emissive: 0xfb923c, cssColor: '#EA580C' },
+  { index: 3, label: 'Pa', keyHint: '4', color: 0xdb2777, emissive: 0xf472b6, cssColor: '#DB2777' },
+  { index: 4, label: 'Dha', keyHint: '5', color: 0x6366f1, emissive: 0x818cf8, cssColor: '#6366F1' },
 ];
 
-function getPetalCenter(petalIdx: number): { svgX: number; svgY: number; xPct: number; yPct: number } {
-  const angle = PETALS[petalIdx].angle;
-  const rad = ((angle - 90) * Math.PI) / 180;
-  const svgX = 210 + Math.cos(rad) * 114;
-  const svgY = 210 + Math.sin(rad) * 114;
-  return {
-    svgX,
-    svgY,
-    xPct: (svgX / 420) * 100,
-    yPct: (svgY / 420) * 100,
-  };
+interface Ripple3D {
+  mesh: THREE.Mesh;
+  life: number;
+  maxLife: number;
+  startScale: number;
+}
+
+interface Spark3D {
+  mesh: THREE.Mesh;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+}
+
+function createLotusPetalGeometry(): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.quadraticCurveTo(0.72, 0.55, 0.58, 1.38);
+  shape.quadraticCurveTo(0.24, 1.88, 0, 2.15);
+  shape.quadraticCurveTo(-0.24, 1.88, -0.58, 1.38);
+  shape.quadraticCurveTo(-0.72, 0.55, 0, 0);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.14,
+    bevelEnabled: true,
+    bevelThickness: 0.06,
+    bevelSize: 0.06,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+  geo.rotateX(-Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 interface BansuriEchoProps {
@@ -76,267 +88,85 @@ export function BansuriEcho({
   onBack,
   onRecordRound,
 }: BansuriEchoProps) {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+
   const [phase, setPhase] = useState<Phase>('IDLE');
-  const [sequence, setSequence] = useState<number[]>([]);
+  const [sequenceLen, setSequenceLen] = useState(0);
   const [userStep, setUserStep] = useState(0);
-  const [activePetal, setActivePetal] = useState<number | null>(null);
   const [streak, setStreak] = useState(0);
   const [localBest, setLocalBest] = useState(bestStreak);
   const [runScore, setRunScore] = useState(0);
-  const [sparkleKey, setSparkleKey] = useState(0);
-  const [ripples, setRipples] = useState<RippleEvent[]>([]);
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
+  const phaseRef = useRef<Phase>('IDLE');
+  const sequenceRef = useRef<number[]>([]);
+  const userStepRef = useRef(0);
+  const localBestRef = useRef(bestStreak);
   const timersRef = useRef<number[]>([]);
-  const rippleSeqRef = useRef(1);
-  const prevPetalRef = useRef<number | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const embersRef = useRef<EmberParticle[]>([]);
-  const trailsRef = useRef<
-    Array<{
-      x0: number;
-      y0: number;
-      cx: number;
-      cy: number;
-      x1: number;
-      y1: number;
-      t: number;
-      color: string;
-    }>
-  >([]);
-  const rafRef = useRef<number | null>(null);
+  const activeEnergyRef = useRef<number[]>([0, 0, 0, 0, 0]);
+  const hoveredIdxRef = useRef<number | null>(null);
+
+  const onRecordRef = useRef(onRecordRound);
+  useEffect(() => {
+    onRecordRef.current = onRecordRound;
+  }, [onRecordRound]);
 
   useEffect(() => {
     setLocalBest(bestStreak);
+    localBestRef.current = bestStreak;
   }, [bestStreak]);
+
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
 
   const clearTimers = useCallback(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
   }, []);
 
-  // 60fps HTML5 Canvas for glowing ember trails between notes & celebration embers
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const size = 420;
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    let lastTime = performance.now();
-
-    const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-
-      ctx.clearRect(0, 0, size, size);
-
-      // Update & draw glowing curved ember trails
-      const trails = trailsRef.current;
-      for (let i = trails.length - 1; i >= 0; i--) {
-        const tr = trails[i];
-        tr.t += dt * 1.9;
-        if (tr.t >= 1.25) {
-          trails.splice(i, 1);
-          continue;
-        }
-
-        const headT = Math.min(1, tr.t);
-        const tailT = Math.max(0, tr.t - 0.55);
-        const steps = 16;
-
-        ctx.save();
-        ctx.beginPath();
-        for (let s = 0; s <= steps; s++) {
-          const u = tailT + ((headT - tailT) * s) / steps;
-          const inv = 1 - u;
-          const px = inv * inv * tr.x0 + 2 * inv * u * tr.cx + u * u * tr.x1;
-          const py = inv * inv * tr.y0 + 2 * inv * u * tr.cy + u * u * tr.y1;
-          if (s === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        const fade = Math.max(0, 1 - Math.max(0, tr.t - 0.7) / 0.55);
-        ctx.strokeStyle = tr.color;
-        ctx.globalAlpha = 0.75 * fade;
-        ctx.lineWidth = 4;
-        ctx.lineCap = 'round';
-        ctx.shadowBlur = 14;
-        ctx.shadowColor = tr.color;
-        ctx.stroke();
-
-        // Bright comet head
-        if (tr.t < 1.05) {
-          const inv = 1 - headT;
-          const hx = inv * inv * tr.x0 + 2 * inv * headT * tr.cx + headT * headT * tr.x1;
-          const hy = inv * inv * tr.y0 + 2 * inv * headT * tr.cy + headT * headT * tr.y1;
-          ctx.beginPath();
-          ctx.arc(hx, hy, 5.5, 0, Math.PI * 2);
-          ctx.fillStyle = '#FFFBEB';
-          ctx.globalAlpha = 0.95;
-          ctx.fill();
-
-          // Shed tiny ember sparks along the arc
-          if (Math.random() < 0.65) {
-            embersRef.current.push({
-              x: hx,
-              y: hy,
-              vx: (Math.random() - 0.5) * 32,
-              vy: (Math.random() - 0.5) * 32 - 12,
-              life: 0,
-              maxLife: 0.45 + Math.random() * 0.25,
-              size: 1.8 + Math.random() * 2.2,
-              color: Math.random() < 0.5 ? '#FEF3C7' : tr.color,
-            });
-          }
-        }
-        ctx.restore();
-      }
-
-      // Update & draw ember sparks
-      const embers = embersRef.current;
-      for (let i = embers.length - 1; i >= 0; i--) {
-        const em = embers[i];
-        em.life += dt;
-        if (em.life >= em.maxLife) {
-          embers.splice(i, 1);
-          continue;
-        }
-        em.x += em.vx * dt;
-        em.y += em.vy * dt;
-        em.vx *= 0.96;
-        em.vy *= 0.96;
-        const alpha = 1 - em.life / em.maxLife;
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = em.color;
-        ctx.shadowBlur = 8;
-        ctx.shadowColor = em.color;
-        ctx.beginPath();
-        ctx.arc(em.x, em.y, em.size * alpha, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      rafRef.current = requestAnimationFrame(loop);
-    };
-
-    rafRef.current = requestAnimationFrame(loop);
-    return () => {
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-      clearTimers();
-    };
-  }, [clearTimers]);
-
-  const schedule = useCallback((fn: () => void, delayMs: number) => {
-    const id = window.setTimeout(fn, delayMs);
+  const schedule = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(fn, ms);
     timersRef.current.push(id);
   }, []);
 
-  const triggerNoteVfx = useCallback(
-    (petalIdx: number) => {
-      const center = getPetalCenter(petalIdx);
-      const color = PETALS[petalIdx].glow;
-
-      // Expanding concentric ripple rings
-      const id = rippleSeqRef.current++;
-      setRipples((prev) => [...prev.slice(-6), { id, xPct: center.xPct, yPct: center.yPct, color }]);
-      schedule(() => {
-        setRipples((prev) => prev.filter((r) => r.id !== id));
-      }, 860);
-
-      // Curved glowing ember trail from previous note to this note
-      if (prevPetalRef.current !== null && prevPetalRef.current !== petalIdx) {
-        const from = getPetalCenter(prevPetalRef.current);
-        const mx = (from.svgX + center.svgX) / 2;
-        const my = (from.svgY + center.svgY) / 2;
-        // Gently bow toward center mandala
-        const cx = mx + (210 - mx) * 0.45;
-        const cy = my + (210 - my) * 0.45;
-        trailsRef.current.push({
-          x0: from.svgX,
-          y0: from.svgY,
-          cx,
-          cy,
-          x1: center.svgX,
-          y1: center.svgY,
-          t: 0,
-          color,
-        });
-      }
-
-      // Small petal glow spark burst
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2 + Math.random() * 0.4;
-        const sp = 35 + Math.random() * 55;
-        embersRef.current.push({
-          x: center.svgX,
-          y: center.svgY,
-          vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp,
-          life: 0,
-          maxLife: 0.45 + Math.random() * 0.25,
-          size: 2.2 + Math.random() * 2,
-          color: i % 2 === 0 ? '#FFFBEB' : color,
-        });
-      }
-
-      prevPetalRef.current = petalIdx;
-    },
-    [schedule]
-  );
-
-  const spawnVictoryEmbers = useCallback(() => {
-    for (let i = 0; i < 36; i++) {
-      const a = (i / 36) * Math.PI * 2 + Math.random() * 0.2;
-      const sp = 75 + Math.random() * 125;
-      embersRef.current.push({
-        x: 210,
-        y: 210,
-        vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp,
-        life: 0,
-        maxLife: 0.75 + Math.random() * 0.4,
-        size: 2.6 + Math.random() * 2.8,
-        color: i % 3 === 0 ? '#FFFBEB' : i % 3 === 1 ? '#FCD34D' : '#5EEAD4',
-      });
-    }
-  }, []);
+  const sceneApiRef = useRef<{
+    triggerPetalFx: (idx: number) => void;
+    spawnWinBurst: () => void;
+  } | null>(null);
 
   const playSequence = useCallback(
     (seq: number[]) => {
       clearTimers();
-      prevPetalRef.current = null;
+      phaseRef.current = 'PLAYING_SEQ';
       setPhase('PLAYING_SEQ');
+      userStepRef.current = 0;
       setUserStep(0);
-      setActivePetal(null);
+      setSequenceLen(seq.length);
 
-      const stepMs = Math.max(410, 660 - seq.length * 22);
-      const noteOnMs = Math.max(270, stepMs - 160);
+      const stepMs = Math.max(430, 680 - seq.length * 22);
+      const noteOnMs = Math.max(280, stepMs - 160);
 
       seq.forEach((petalIdx, i) => {
         const startDelay = 450 + i * stepMs;
         schedule(() => {
-          setActivePetal(petalIdx);
-          triggerNoteVfx(petalIdx);
-          playFluteNote(petalIdx, noteOnMs / 1000 + 0.14);
+          setActiveIdx(petalIdx);
+          activeEnergyRef.current[petalIdx] = 1.0;
+          sceneApiRef.current?.triggerPetalFx(petalIdx);
+          playFluteNote(petalIdx, noteOnMs / 1000 + 0.16);
         }, startDelay);
         schedule(() => {
-          setActivePetal((curr) => (curr === petalIdx ? null : curr));
+          setActiveIdx((c) => (c === petalIdx ? null : c));
         }, startDelay + noteOnMs);
       });
 
-      const finishDelay = 450 + seq.length * stepMs + 140;
       schedule(() => {
-        setActivePetal(null);
-        prevPetalRef.current = null;
+        setActiveIdx(null);
+        phaseRef.current = 'USER_TURN';
         setPhase('USER_TURN');
-      }, finishDelay);
+      }, 450 + seq.length * stepMs + 140);
     },
-    [clearTimers, schedule, triggerNoteVfx]
+    [clearTimers, schedule]
   );
 
   const startGame = useCallback(() => {
@@ -344,385 +174,545 @@ export function BansuriEcho({
     playButtonTap();
     setStreak(0);
     setRunScore(0);
-    setUserStep(0);
-    prevPetalRef.current = null;
-    const firstNote = Math.floor(Math.random() * 5);
-    const seq = [firstNote];
-    setSequence(seq);
+    const seq = [Math.floor(Math.random() * 5)];
+    sequenceRef.current = seq;
     playSequence(seq);
   }, [clearTimers, playSequence]);
 
-  const handlePetalPress = useCallback(
+  const handlePetalInput = useCallback(
     (petalIdx: number) => {
-      if (phase === 'IDLE') {
-        setActivePetal(petalIdx);
-        triggerNoteVfx(petalIdx);
-        playFluteNote(petalIdx, 0.45);
-        schedule(() => setActivePetal((curr) => (curr === petalIdx ? null : curr)), 240);
+      const currPhase = phaseRef.current;
+      if (currPhase === 'IDLE') {
+        setActiveIdx(petalIdx);
+        activeEnergyRef.current[petalIdx] = 1.0;
+        sceneApiRef.current?.triggerPetalFx(petalIdx);
+        playFluteNote(petalIdx, 0.48);
+        schedule(() => setActiveIdx((c) => (c === petalIdx ? null : c)), 250);
         return;
       }
+      if (currPhase !== 'USER_TURN') return;
 
-      if (phase !== 'USER_TURN') return;
+      setActiveIdx(petalIdx);
+      activeEnergyRef.current[petalIdx] = 1.0;
+      sceneApiRef.current?.triggerPetalFx(petalIdx);
+      playFluteNote(petalIdx, 0.44);
+      schedule(() => setActiveIdx((c) => (c === petalIdx ? null : c)), 220);
 
-      setActivePetal(petalIdx);
-      triggerNoteVfx(petalIdx);
-      playFluteNote(petalIdx, 0.42);
-      schedule(() => setActivePetal((curr) => (curr === petalIdx ? null : curr)), 220);
-
-      if (petalIdx !== sequence[userStep]) {
+      const seq = sequenceRef.current;
+      if (petalIdx !== seq[userStepRef.current]) {
         clearTimers();
         playCaughtSound();
+        phaseRef.current = 'GAME_OVER';
         setPhase('GAME_OVER');
         return;
       }
 
-      const nextStep = userStep + 1;
-      if (nextStep < sequence.length) {
+      const nextStep = userStepRef.current + 1;
+      if (nextStep < seq.length) {
+        userStepRef.current = nextStep;
         setUserStep(nextStep);
         return;
       }
 
-      const newStreak = sequence.length;
+      // Completed entire round!
+      const newStreak = seq.length;
       const earned = 40 + newStreak * 20;
       setStreak(newStreak);
       setRunScore((s) => s + earned);
-      if (newStreak > localBest) {
+      if (newStreak > localBestRef.current) {
+        localBestRef.current = newStreak;
         setLocalBest(newStreak);
       }
-      setSparkleKey((k) => k + 1);
-      spawnVictoryEmbers();
+      sceneApiRef.current?.spawnWinBurst();
+      phaseRef.current = 'ROUND_WIN';
       setPhase('ROUND_WIN');
-      onRecordRound(earned, newStreak);
+      onRecordRef.current(earned, newStreak);
 
+      schedule(() => playVictoryCelebration(), 120);
       schedule(() => {
-        playVictoryCelebration();
-      }, 120);
-
-      schedule(() => {
-        const nextNote = Math.floor(Math.random() * 5);
-        const nextSeq = [...sequence, nextNote];
-        setSequence(nextSeq);
+        const nextSeq = [...sequenceRef.current, Math.floor(Math.random() * 5)];
+        sequenceRef.current = nextSeq;
         playSequence(nextSeq);
-      }, 1100);
+      }, 1150);
     },
-    [
-      clearTimers,
-      localBest,
-      onRecordRound,
-      phase,
-      playSequence,
-      schedule,
-      sequence,
-      spawnVictoryEmbers,
-      triggerNoteVfx,
-      userStep,
-    ]
+    [clearTimers, playSequence, schedule]
   );
+
+  // Mount isolated Three.js 3D Floating Lotus Mandala over reflective pool
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    const studio = createCourtyardRenderer(container, 0x0f102c, 0.032);
+    const { renderer, scene, isSoftwareGl } = studio;
+
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    const baseCam = new THREE.Vector3(0, 6.9, 6.2);
+
+    const updateFit = () => {
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      studio.resize(w, h, camera);
+      const aspect = w / h;
+      const pull = aspect < 1.15 ? 1.15 / Math.max(0.55, aspect) : 1.0;
+      baseCam.set(0, 6.9 * pull, 6.4 * pull);
+      camera.position.copy(baseCam);
+      camera.lookAt(0, 0.2, 0.15);
+    };
+    updateFit();
+
+    setupCourtyardLights(scene, isSoftwareGl, 7);
+    const stars = createTwinklingStars(scene, 140, 15, 32);
+    const fireflies = createFloatingFireflies(scene, 26, 6.5, 0.5, 3.6, 6.5);
+
+    // Dark reflective courtyard pool water surface
+    const pool = new THREE.Mesh(
+      new THREE.CircleGeometry(6.8, 36),
+      new THREE.MeshStandardMaterial({
+        color: 0x0c2438,
+        roughness: 0.12,
+        metalness: 0.62,
+        emissive: 0x062030,
+        emissiveIntensity: 0.45,
+      })
+    );
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = -0.55;
+    pool.receiveShadow = true;
+    scene.add(pool);
+
+    // Stepped circular sandstone pool rim
+    const rimStone = new THREE.Mesh(
+      new THREE.TorusGeometry(6.9, 0.34, 8, 36),
+      new THREE.MeshStandardMaterial({
+        color: 0x9a643d,
+        roughness: 0.82,
+        metalness: 0.08,
+        flatShading: true,
+      })
+    );
+    rimStone.rotation.x = Math.PI / 2;
+    rimStone.position.y = -0.42;
+    scene.add(rimStone);
+
+    // Outer twilight terrace extending into fog
+    const outerFloor = new THREE.Mesh(
+      new THREE.RingGeometry(7.0, 32, 32),
+      new THREE.MeshStandardMaterial({ color: 0x160e33, roughness: 0.95 })
+    );
+    outerFloor.rotation.x = -Math.PI / 2;
+    outerFloor.position.y = -0.58;
+    scene.add(outerFloor);
+
+    // 4 Glowing lantern pillars around the pool edge
+    [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach((a, i) => {
+      const p = createLanternPillar(2.3, i % 2 === 0);
+      p.position.set(Math.cos(a + Math.PI / 4) * 7.2, -0.55, Math.sin(a + Math.PI / 4) * 7.2);
+      scene.add(p);
+    });
+
+    // Floating golden lotus ring base
+    const mandalaGroup = new THREE.Group();
+    scene.add(mandalaGroup);
+
+    const ringMat = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      roughness: 0.25,
+      metalness: 0.82,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.35,
+      flatShading: true,
+    });
+    const baseRing = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.09, 8, 28), ringMat);
+    baseRing.rotation.x = Math.PI / 2;
+    baseRing.position.y = 0.02;
+    mandalaGroup.add(baseRing);
+
+    const outerHaloRing = new THREE.Mesh(
+      new THREE.TorusGeometry(3.45, 0.045, 6, 36),
+      new THREE.MeshStandardMaterial({
+        color: 0x2dd4bf,
+        emissive: 0x0d9488,
+        emissiveIntensity: 0.65,
+        roughness: 0.3,
+      })
+    );
+    outerHaloRing.rotation.x = Math.PI / 2;
+    outerHaloRing.position.y = -0.45;
+    scene.add(outerHaloRing);
+
+    // Central golden lotus medallion + hovering low-poly Bansuri flute
+    const centerPod = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.92, 0.72, 0.26, 10),
+      new THREE.MeshStandardMaterial({
+        color: 0x1e1442,
+        roughness: 0.45,
+        metalness: 0.4,
+        flatShading: true,
+      })
+    );
+    centerPod.position.y = 0.04;
+    mandalaGroup.add(centerPod);
+
+    const centerRim = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.06, 6, 16), ringMat);
+    centerRim.rotation.x = Math.PI / 2;
+    centerRim.position.y = 0.16;
+    mandalaGroup.add(centerRim);
+
+    const fluteGroup = new THREE.Group();
+    fluteGroup.position.y = 0.66;
+    const bambooMat = new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.35,
+      roughness: 0.35,
+      metalness: 0.35,
+      flatShading: true,
+    });
+    const fluteShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.072, 1.5, 8), bambooMat);
+    fluteShaft.rotation.z = Math.PI / 2;
+    fluteGroup.add(fluteShaft);
+    const bandA = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.018, 5, 8), ringMat);
+    bandA.rotation.y = Math.PI / 2;
+    bandA.position.x = -0.46;
+    const bandB = bandA.clone();
+    bandB.position.x = 0.46;
+    fluteGroup.add(bandA, bandB);
+    fluteGroup.rotation.z = 0.22;
+    mandalaGroup.add(fluteGroup);
+
+    // 5 Sculpted Low-Poly Interactive Lotus Petals
+    const petalGeo = createLotusPetalGeometry();
+    const petalMeshes: THREE.Mesh[] = [];
+    const petalPivots: THREE.Group[] = [];
+    const petalMats: THREE.MeshStandardMaterial[] = [];
+
+    PETALS.forEach((p, i) => {
+      const angle = (i / 5) * Math.PI * 2;
+      const pivot = new THREE.Group();
+      pivot.position.set(Math.sin(angle) * 0.96, 0.06, -Math.cos(angle) * 0.96);
+      pivot.rotation.y = -angle;
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: p.color,
+        emissive: p.emissive,
+        emissiveIntensity: 0.22,
+        roughness: 0.34,
+        metalness: 0.22,
+        flatShading: true,
+      });
+
+      const mesh = new THREE.Mesh(petalGeo, mat);
+      mesh.rotation.y = Math.PI; // point outward along -Z in local frame
+      mesh.castShadow = true;
+      mesh.userData = { petalIndex: i };
+      pivot.add(mesh);
+
+      mandalaGroup.add(pivot);
+      petalPivots.push(pivot);
+      petalMeshes.push(mesh);
+      petalMats.push(mat);
+    });
+
+    // Dynamic ripple rings & golden spark particles
+    const ripples: Ripple3D[] = [];
+    const sparks: Spark3D[] = [];
+    const rippleGeo = new THREE.RingGeometry(0.85, 1.0, 28);
+    rippleGeo.rotateX(-Math.PI / 2);
+    const sparkGeo = new THREE.OctahedronGeometry(0.08, 0);
+
+    const spawnRipple = (x: number, z: number, colorHex: number, startScale = 0.55) => {
+      const mat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const r = new THREE.Mesh(rippleGeo, mat);
+      r.position.set(x, -0.5, z);
+      r.scale.setScalar(startScale);
+      scene.add(r);
+      ripples.push({ mesh: r, life: 0, maxLife: 0.9, startScale });
+    };
+
+    const spawnSparks = (x: number, y: number, z: number, count: number, colorHex: number) => {
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? 0xfffbeb : colorHex,
+          transparent: true,
+          opacity: 1,
+        });
+        const m = new THREE.Mesh(sparkGeo, mat);
+        m.position.set(x, y, z);
+        const a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+        const sp = 1.0 + Math.random() * 2.2;
+        scene.add(m);
+        sparks.push({
+          mesh: m,
+          vx: Math.cos(a) * sp,
+          vy: 1.5 + Math.random() * 2.4,
+          vz: Math.sin(a) * sp,
+          life: 0,
+          maxLife: 0.65 + Math.random() * 0.4,
+        });
+      }
+    };
+
+    sceneApiRef.current = {
+      triggerPetalFx: (idx: number) => {
+        const a = (idx / 5) * Math.PI * 2;
+        const px = Math.sin(a) * 2.0;
+        const pz = -Math.cos(a) * 2.0;
+        spawnRipple(px, pz, 0xfcd34d, 0.5);
+        spawnRipple(px, pz, PETALS[idx].emissive, 0.35);
+        spawnSparks(px, 0.6, pz, 10, PETALS[idx].emissive);
+      },
+      spawnWinBurst: () => {
+        spawnRipple(0, 0, 0xfcd34d, 1.4);
+        spawnSparks(0, 0.7, 0, 32, 0xfcd34d);
+      },
+    };
+
+    // 3D Raycasting for hover & click/tap on the sculpted lotus petals
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    const getHitPetal = (clientX: number, clientY: number): number | null => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(petalMeshes, false);
+      if (hits.length === 0) return null;
+      return hits[0].object.userData.petalIndex as number;
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      const idx = getHitPetal(e.clientX, e.clientY);
+      if (idx !== null) handlePetalInput(idx);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const idx = getHitPetal(e.clientX, e.clientY);
+      hoveredIdxRef.current = idx;
+      renderer.domElement.style.cursor = idx !== null ? 'pointer' : 'default';
+    };
+
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+    const onResize = () => updateFit();
+    window.addEventListener('resize', onResize);
+
+    if (!isSoftwareGl) renderer.compile(scene, camera);
+
+    const clock = new THREE.Clock();
+    let frameId = 0;
+
+    const tick = () => {
+      const dt = Math.min(0.05, clock.getDelta());
+      const elapsed = clock.getElapsedTime();
+
+      stars.update(elapsed);
+      fireflies.update(elapsed, dt);
+
+      // Gentle floating motion of the lotus ring & hovering flute
+      mandalaGroup.position.y = Math.sin(elapsed * 1.4) * 0.08;
+      fluteGroup.rotation.y = elapsed * 0.8;
+      fluteGroup.position.y = 0.66 + Math.sin(elapsed * 2.1) * 0.09;
+
+      // Smoothly lift & glow active/hovered lotus petals
+      for (let i = 0; i < 5; i++) {
+        activeEnergyRef.current[i] = Math.max(0, activeEnergyRef.current[i] - dt * 2.2);
+        const e = activeEnergyRef.current[i];
+        const hoverLift = hoveredIdxRef.current === i && phaseRef.current !== 'PLAYING_SEQ' ? 0.14 : 0;
+
+        petalPivots[i].position.y = THREE.MathUtils.damp(
+          petalPivots[i].position.y,
+          0.06 + e * 0.56 + hoverLift,
+          14,
+          dt
+        );
+        petalMeshes[i].rotation.x = THREE.MathUtils.damp(
+          petalMeshes[i].rotation.x,
+          -e * 0.28 - (hoverLift > 0 ? 0.08 : 0),
+          12,
+          dt
+        );
+        petalMats[i].emissiveIntensity = 0.22 + e * 2.1 + (hoverLift > 0 ? 0.35 : 0);
+      }
+
+      // Expanding golden ripple rings
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const r = ripples[i];
+        r.life += dt;
+        if (r.life >= r.maxLife) {
+          scene.remove(r.mesh);
+          (r.mesh.material as THREE.Material).dispose();
+          ripples.splice(i, 1);
+          continue;
+        }
+        const t = r.life / r.maxLife;
+        r.mesh.scale.setScalar(r.startScale + t * 2.6);
+        (r.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.88;
+      }
+
+      // Rising golden sparks
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.life += dt;
+        if (s.life >= s.maxLife) {
+          scene.remove(s.mesh);
+          (s.mesh.material as THREE.Material).dispose();
+          sparks.splice(i, 1);
+          continue;
+        }
+        s.vy -= 1.8 * dt;
+        s.mesh.position.x += s.vx * dt;
+        s.mesh.position.y += s.vy * dt;
+        s.mesh.position.z += s.vz * dt;
+        const t = 1 - s.life / s.maxLife;
+        s.mesh.scale.setScalar(t);
+        (s.mesh.material as THREE.MeshBasicMaterial).opacity = t;
+      }
+
+      renderer.render(scene, camera);
+      frameId = studio.scheduleNext(tick);
+    };
+
+    frameId = studio.scheduleNext(tick);
+
+    return () => {
+      studio.cancelFrame(frameId);
+      clearTimers();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('resize', onResize);
+      ripples.forEach((r) => {
+        scene.remove(r.mesh);
+        (r.mesh.material as THREE.Material).dispose();
+      });
+      sparks.forEach((s) => {
+        scene.remove(s.mesh);
+        (s.mesh.material as THREE.Material).dispose();
+      });
+      rippleGeo.dispose();
+      sparkGeo.dispose();
+      sceneApiRef.current = null;
+      studio.dispose();
+    };
+  }, [clearTimers, handlePetalInput]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key >= '1' && e.key <= '5') {
         e.preventDefault();
-        handlePetalPress(Number(e.key) - 1);
-      } else if ((e.key === 'Enter' || e.key === ' ') && (phase === 'IDLE' || phase === 'GAME_OVER')) {
+        handlePetalInput(Number(e.key) - 1);
+      } else if ((e.key === 'Enter' || e.key === ' ') && (phaseRef.current === 'IDLE' || phaseRef.current === 'GAME_OVER')) {
         e.preventDefault();
         startGame();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handlePetalPress, phase, startGame]);
+  }, [handlePetalInput, startGame]);
 
   const statusText =
     phase === 'IDLE'
-      ? 'Tap petals to test notes, then press Start Game.'
+      ? 'Tap any 3D lotus petal (or keys 1–5) to listen, then start.'
       : phase === 'PLAYING_SEQ'
       ? 'Listen closely to the Bansuri melody...'
       : phase === 'USER_TURN'
-      ? `Your turn · Note ${userStep + 1} of ${sequence.length}`
+      ? `Your turn · Note ${userStep + 1} of ${sequenceLen}`
       : phase === 'ROUND_WIN'
-      ? `Beautiful harmony! Streak ${streak}`
-      : `Melody broken at round ${sequence.length}.`;
+      ? `Harmony! Streak ${streak}`
+      : `Melody broken at round ${sequenceLen}`;
 
   return (
-    <div className="relative z-10 min-h-screen flex flex-col">
-      <GameHeader
-        title="Bansuri Echo"
-        hint="Repeat the glowing lotus sequence by tapping petals or pressing keys 1–5."
-        statLabel="Best"
-        statValue={localBest}
-        secondaryLabel="Streak"
-        secondaryValue={streak}
-        muted={muted}
-        onToggleMute={onToggleMute}
-        onBack={() => {
-          clearTimers();
-          onBack();
-        }}
-      />
+    <div className="relative w-full h-screen overflow-hidden bg-[#0f102c] flex flex-col">
+      <div ref={mountRef} className="absolute inset-0 z-0" />
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 pb-10 flex flex-col items-center justify-center">
-        {/* Progress note dots */}
-        <div className="mb-3 flex items-center justify-center gap-2 min-h-[20px]">
-          {sequence.length > 0 &&
-            sequence.map((_, idx) => {
-              const filled = phase === 'ROUND_WIN' || (phase === 'USER_TURN' && idx < userStep);
-              return (
-                <span
-                  key={idx}
-                  className={`h-2.5 w-2.5 rounded-full transition-all duration-200 ${
-                    filled
-                      ? 'bg-amber-300 scale-125 shadow-[0_0_10px_rgba(252,211,77,0.95)]'
-                      : 'bg-cream/25'
-                  }`}
-                />
-              );
-            })}
-        </div>
-
-        {/* Circular Raas Mandala */}
-        <div className="relative w-full max-w-[420px] aspect-square flex items-center justify-center select-none">
-          {/* Ambient radial glow beneath mandala */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-[6%] rounded-full"
-            style={{
-              background:
-                'radial-gradient(circle, rgba(13,148,136,0.22) 0%, rgba(245,158,11,0.12) 48%, transparent 74%)',
+      <div className="relative z-10 pointer-events-none">
+        <div className="pointer-events-auto">
+          <GameHeader
+            title="Bansuri Echo 3D"
+            hint="Click the glowing 3D lotus petals or press keys 1–5 to echo the flute melody."
+            statLabel="Best"
+            statValue={localBest}
+            secondaryLabel="Streak"
+            secondaryValue={streak}
+            muted={muted}
+            onToggleMute={onToggleMute}
+            onBack={() => {
+              clearTimers();
+              onBack();
             }}
           />
-
-          {/* Concentric Expanding Ripple Rings when each petal plays */}
-          <div className="pointer-events-none absolute inset-0 z-10 overflow-visible" aria-hidden="true">
-            {ripples.map((r) => (
-              <div
-                key={r.id}
-                className="absolute"
-                style={{
-                  left: `${r.xPct}%`,
-                  top: `${r.yPct}%`,
-                  transform: 'translate(-50%, -50%)',
-                }}
-              >
-                <span
-                  className="block h-24 w-24 rounded-full border-2"
-                  style={{
-                    borderColor: r.color,
-                    boxShadow: `0 0 18px ${r.color}88`,
-                    animation: 'rippleExpand 740ms cubic-bezier(0.16, 1, 0.3, 1) forwards',
-                  }}
-                />
-                <span
-                  className="absolute inset-0 block h-24 w-24 rounded-full border"
-                  style={{
-                    borderColor: '#FFFBEB',
-                    animation: 'rippleExpand 780ms cubic-bezier(0.16, 1, 0.3, 1) 120ms forwards',
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-
-          {/* Outer glowing sparkle ring on round win */}
-          {sparkleKey > 0 && phase === 'ROUND_WIN' && (
-            <div key={sparkleKey} className="pointer-events-none absolute inset-0 flex items-center justify-center z-10">
-              <div
-                className="h-[74%] w-[74%] rounded-full border-2 border-amber-300 shadow-[0_0_24px_rgba(252,211,77,0.7)]"
-                style={{ animation: 'sparkleRing 850ms ease-out forwards' }}
-              />
-            </div>
-          )}
-
-          {/* Mandala SVG */}
-          <svg viewBox="0 0 420 420" className="relative z-[5] w-full h-full drop-shadow-[0_18px_36px_rgba(0,0,0,0.5)]">
-            <defs>
-              {PETALS.map((p) => (
-                <radialGradient key={p.index} id={`petalGrad-${p.index}`} cx="50%" cy="32%" r="72%">
-                  <stop offset="0%" stopColor={p.glow} stopOpacity="1" />
-                  <stop offset="58%" stopColor={p.base} stopOpacity="0.96" />
-                  <stop offset="100%" stopColor="#1A103D" stopOpacity="0.96" />
-                </radialGradient>
-              ))}
-              <filter id="petalGlowFilter" x="-35%" y="-35%" width="170%" height="170%">
-                <feGaussianBlur stdDeviation="10" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
-            </defs>
-
-            {/* Sacred concentric rings */}
-            <circle cx="210" cy="210" r="198" fill="none" stroke="#FCD34D" strokeOpacity="0.2" strokeWidth="1.5" strokeDasharray="4 9" />
-            <circle cx="210" cy="210" r="184" fill="#150d31" fillOpacity="0.72" stroke="#2DD4BF" strokeOpacity="0.28" strokeWidth="1.5" />
-            <circle cx="210" cy="210" r="170" fill="none" stroke="#F59E0B" strokeOpacity="0.16" strokeWidth="1" />
-
-            {/* 5 Interactive Lotus Petals */}
-            {PETALS.map((p) => {
-              const isLit = activePetal === p.index;
-              const isDisabled = phase === 'PLAYING_SEQ' || phase === 'ROUND_WIN';
-              const rad = ((p.angle - 90) * Math.PI) / 180;
-              const lx = 210 + Math.cos(rad) * 116;
-              const ly = 210 + Math.sin(rad) * 116;
-
-              return (
-                <g
-                  key={p.index}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Lotus petal ${p.keyHint}, note ${p.label}`}
-                  onClick={() => handlePetalPress(p.index)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handlePetalPress(p.index);
-                    }
-                  }}
-                  style={{
-                    cursor: isDisabled ? 'default' : 'pointer',
-                    transformOrigin: '210px 210px',
-                    transform: isLit ? 'scale(1.06)' : 'scale(1)',
-                    transition: 'transform 140ms cubic-bezier(0.16, 1, 0.3, 1)',
-                  }}
-                  filter={isLit ? 'url(#petalGlowFilter)' : undefined}
-                >
-                  <g transform={`rotate(${p.angle} 210 210)`}>
-                    <path
-                      d="M210 34C254 78 264 132 210 164C156 132 166 78 210 34Z"
-                      fill={isLit ? p.glow : `url(#petalGrad-${p.index})`}
-                      fillOpacity={isLit ? 1 : 0.88}
-                      stroke={isLit ? '#FFFFFF' : p.stroke}
-                      strokeOpacity={isLit ? 1 : 0.52}
-                      strokeWidth={isLit ? 3.5 : 1.8}
-                    />
-                    <path
-                      d="M210 56V148"
-                      stroke={isLit ? '#FFFFFF' : p.glow}
-                      strokeOpacity={isLit ? 0.72 : 0.28}
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                    />
-                  </g>
-                  <text
-                    x={lx}
-                    y={ly - 5}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fill={isLit ? '#1a1033' : '#FFF8E7'}
-                    fontSize="20"
-                    fontWeight="700"
-                    style={{ fontFamily: 'var(--font-display)', pointerEvents: 'none' }}
-                  >
-                    {p.label}
-                  </text>
-                  <text
-                    x={lx}
-                    y={ly + 16}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fill={isLit ? '#1a1033' : '#FDE68A'}
-                    fillOpacity={isLit ? 0.88 : 0.85}
-                    fontSize="12"
-                    fontWeight="600"
-                    style={{ pointerEvents: 'none' }}
-                  >
-                    {p.keyHint}
-                  </text>
-                </g>
-              );
-            })}
-
-            {/* Central golden mandala medallion */}
-            <circle
-              cx="210"
-              cy="210"
-              r="60"
-              fill="#1b113d"
-              stroke={phase === 'ROUND_WIN' ? '#FCD34D' : phase === 'USER_TURN' ? '#2DD4BF' : '#F59E0B'}
-              strokeWidth="3.2"
-            />
-            <circle
-              cx="210"
-              cy="210"
-              r="52"
-              fill="none"
-              stroke="#FEF3C7"
-              strokeOpacity="0.16"
-              strokeWidth="1"
-            />
-            <foreignObject x="180" y="168" width="60" height="44" style={{ pointerEvents: 'none' }}>
-              <div className="w-full h-full flex items-center justify-center">
-                <BansuriIcon className="w-11 h-11 drop-shadow-[0_0_8px_rgba(252,211,77,0.45)]" />
-              </div>
-            </foreignObject>
-            <text
-              x="210"
-              y="229"
-              textAnchor="middle"
-              fill="#FFF8E7"
-              fontSize="13"
-              fontWeight="600"
-              style={{ pointerEvents: 'none' }}
-            >
-              {phase === 'PLAYING_SEQ'
-                ? 'Listen'
-                : phase === 'USER_TURN'
-                ? 'Your Turn'
-                : phase === 'ROUND_WIN'
-                ? 'Harmony!'
-                : phase === 'GAME_OVER'
-                ? 'Ended'
-                : 'Ready'}
-            </text>
-          </svg>
-
-          {/* 60fps HTML5 Canvas Overlay for Glowing Ember Trails between Notes */}
-          <canvas
-            ref={canvasRef}
-            className="pointer-events-none absolute inset-0 z-20 w-full h-full"
-            aria-hidden="true"
-          />
-
-          {/* Game Over overlay */}
-          {phase === 'GAME_OVER' && (
-            <div className="absolute inset-0 z-30 flex items-center justify-center rounded-full bg-[#0d0720]/82 backdrop-blur-sm p-6">
-              <div className="animate-pop-in surface-panel w-full max-w-[265px] rounded-xl border border-amber-300/40 p-6 text-center">
-                <h2 className="font-display text-2xl font-bold text-cream">Note Missed</h2>
-                <p className="mt-1.5 text-sm text-cream-muted tabular-nums">
-                  Streak: <strong className="text-cream">{streak}</strong> · Earned{' '}
-                  <strong className="text-amber-300">+{runScore}</strong> pts
-                </p>
-                <button
-                  type="button"
-                  onClick={startGame}
-                  className="arcade-btn arcade-btn-gold gold-shimmer mt-5 w-full rounded-lg px-4 py-2.5 text-sm font-semibold min-h-[44px]"
-                >
-                  Play Again
-                </button>
-              </div>
-            </div>
-          )}
         </div>
+      </div>
 
-        <p className="mt-3 text-sm text-cream-muted text-center min-h-[22px]">{statusText}</p>
+      <div className="flex-1 pointer-events-none" />
 
-        <div className="mt-4 flex items-center gap-3">
-          {phase === 'IDLE' && (
+      {/* Compact Bottom Dock */}
+      <div className="relative z-10 w-full px-3 pb-4 flex flex-col items-center gap-2 pointer-events-none">
+        <p className="text-xs font-medium text-amber-100/95 bg-[#110c2d]/85 border border-teal-300/25 rounded-md px-3 py-1">
+          {statusText}
+        </p>
+
+        <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-300/30 bg-[#181038]/92 px-3 py-2 shadow-2xl">
+          {phase === 'IDLE' ? (
             <button
               type="button"
               onClick={startGame}
-              className="arcade-btn arcade-btn-gold gold-shimmer rounded-lg px-8 py-3 text-sm font-semibold min-h-[46px]"
+              className="arcade-btn arcade-btn-gold rounded-lg px-6 py-2 text-sm font-semibold min-h-[42px]"
             >
               Start Game
             </button>
-          )}
-          {phase !== 'IDLE' && phase !== 'GAME_OVER' && (
-            <div className="text-xs text-cream-muted tabular-nums">
-              Run Score: <strong className="text-amber-300">{runScore}</strong>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              {PETALS.map((p) => (
+                <button
+                  key={p.index}
+                  type="button"
+                  onClick={() => handlePetalInput(p.index)}
+                  disabled={phase === 'PLAYING_SEQ' || phase === 'ROUND_WIN'}
+                  className="arcade-btn flex flex-col items-center justify-center rounded-lg border px-3 py-1.5 min-w-[46px] min-h-[44px] text-xs font-semibold text-white transition-transform disabled:opacity-60"
+                  style={{
+                    backgroundColor: activeIdx === p.index ? p.cssColor : 'rgba(26,18,58,0.9)',
+                    borderColor: p.cssColor,
+                  }}
+                >
+                  <span>{p.label}</span>
+                  <span className="text-[10px] opacity-80">{p.keyHint}</span>
+                </button>
+              ))}
             </div>
           )}
+          <span className="text-xs text-cream-muted tabular-nums px-2">
+            Score: <strong className="text-amber-300">{runScore}</strong>
+          </span>
         </div>
-      </main>
+      </div>
+
+      {/* Game Over Modal */}
+      {phase === 'GAME_OVER' && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0c061d]/75 p-4">
+          <div className="animate-pop-in w-full max-w-[285px] rounded-2xl border border-amber-300/40 bg-[#1e1244] p-6 text-center shadow-2xl">
+            <h2 className="font-display text-2xl font-bold text-cream">Note Missed</h2>
+            <p className="mt-1.5 text-sm text-cream-muted tabular-nums">
+              Streak: <strong className="text-cream">{streak}</strong> · Score:{' '}
+              <strong className="text-amber-300">{runScore}</strong>
+            </p>
+            <button
+              type="button"
+              onClick={startGame}
+              className="arcade-btn arcade-btn-gold mt-5 w-full rounded-lg px-4 py-2.5 text-sm font-semibold min-h-[44px]"
+            >
+              Play Again
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

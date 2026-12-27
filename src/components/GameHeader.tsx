@@ -43,7 +43,7 @@ export function GameHeader({
         </button>
 
         <div className="flex items-center gap-3.5 shrink-0">
-          <div className="flex items-center gap-3 rounded-lg border border-amber-300/20 bg-plum/70 px-3.5 py-2 text-sm tabular-nums text-cream-muted whitespace-nowrap backdrop-blur-sm">
+          <div className="flex items-center gap-3 rounded-lg border border-amber-300/25 bg-[#1a103b]/90 px-3.5 py-2 text-sm tabular-nums text-cream-muted whitespace-nowrap">
             {secondaryLabel !== undefined && secondaryValue !== undefined && (
               <>
                 <span>
@@ -61,6 +61,7 @@ export function GameHeader({
 
           <button
             type="button"
+            data-mute-toggle
             onClick={onToggleMute}
             aria-label={muted ? 'Unmute audio' : 'Mute audio'}
             title={muted ? 'Unmute audio' : 'Mute audio'}

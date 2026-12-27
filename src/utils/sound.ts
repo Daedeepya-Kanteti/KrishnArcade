@@ -7,26 +7,42 @@ const MUTE_KEY = 'krishnarcade_muted_v1';
 // Pentatonic frequencies: Sa (C5), Re (D5), Ga (E5), Pa (G5), Dha (A5)
 export const BANSURI_NOTES = [523.25, 587.33, 659.25, 783.99, 880.0] as const;
 
-// Soothing looping Raga Bhupali ambient phrase: [freqHz, durationSec, pauseAfterSec, isChime]
-const AMBIENT_PHRASE: ReadonlyArray<[number, number, number, boolean]> = [
-  [523.25, 1.35, 0.35, false], // Sa
-  [587.33, 1.1, 0.28, false],  // Re
-  [659.25, 1.5, 0.45, false],  // Ga
-  [783.99, 1.8, 0.55, true],   // Pa + soft chime
-  [659.25, 1.25, 0.32, false], // Ga
-  [587.33, 1.3, 0.4, false],   // Re
-  [523.25, 1.9, 0.8, false],   // Sa rest
-  [440.0, 1.3, 0.35, false],   // low Dha
-  [523.25, 1.4, 0.35, false],  // Sa
-  [659.25, 1.25, 0.3, false],  // Ga
-  [880.0, 1.65, 0.55, true],   // Dha + soft chime
-  [783.99, 1.35, 0.35, false], // Pa
-  [659.25, 1.4, 0.4, false],   // Ga
-  [523.25, 2.2, 1.1, false],   // Sa long exhale
+// Exact slow, flowing Raag Bhupali / Mohanam bansuri looping melody:
+// [freqHz, sustainSec, pauseAfterSec]
+// Note: each note also uses a 0.18s attack and 0.35s release envelope.
+const AMBIENT_MELODY: ReadonlyArray<[number, number, number]> = [
+  // Phrase 1: C5 -> D5 -> E5 -> G5 (hold longer) -> brief pause
+  [523.25, 0.85, 0.08],
+  [587.33, 0.85, 0.08],
+  [659.25, 0.9, 0.08],
+  [783.99, 1.85, 0.72],
+
+  // Phrase 2: A5 -> G5 -> E5 -> D5 (hold longer) -> brief pause
+  [880.0, 0.9, 0.08],
+  [783.99, 0.85, 0.08],
+  [659.25, 0.9, 0.08],
+  [587.33, 1.9, 0.72],
+
+  // Phrase 3: E5 -> G5 -> A5 -> G5 -> E5 -> D5 -> C5 (hold longer) -> 1.5s pause before looping
+  [659.25, 0.78, 0.07],
+  [783.99, 0.78, 0.07],
+  [880.0, 0.92, 0.08],
+  [783.99, 0.78, 0.07],
+  [659.25, 0.82, 0.07],
+  [587.33, 0.86, 0.08],
+  [523.25, 2.25, 1.5],
 ];
+
+const FLUTE_ATTACK = 0.18;
+const FLUTE_RELEASE = 0.35;
+const FLUTE_MASTER_VOL = 0.1;
+const DRONE_MASTER_VOL = 0.02;
 
 let audioCtx: AudioContext | null = null;
 let musicGain: GainNode | null = null;
+let droneGain: GainNode | null = null;
+let droneOscC3: OscillatorNode | null = null;
+let droneOscG3: OscillatorNode | null = null;
 let musicRunning = false;
 let musicTimer: number | null = null;
 let musicStep = 0;
@@ -61,69 +77,133 @@ function ensureCtx(allowWhenMuted = false): AudioContext | null {
 function ensureMusicGain(ctx: AudioContext): GainNode {
   if (!musicGain) {
     musicGain = ctx.createGain();
-    musicGain.gain.setValueAtTime(isMutedState() ? 0 : 0.055, ctx.currentTime);
+    musicGain.gain.setValueAtTime(isMutedState() ? 0 : FLUTE_MASTER_VOL, ctx.currentTime);
     musicGain.connect(ctx.destination);
   }
   return musicGain;
 }
 
-function playAmbientNote(ctx: AudioContext, dest: GainNode, freq: number, dur: number, withChime: boolean): void {
+function startTanpuraDrone(ctx: AudioContext): void {
+  if (droneOscC3 || droneOscG3) return;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(600, ctx.currentTime);
+  filter.Q.setValueAtTime(0.6, ctx.currentTime);
+
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(DRONE_MASTER_VOL, ctx.currentTime + 0.9);
+
+  const oscC = ctx.createOscillator();
+  oscC.type = 'sine';
+  oscC.frequency.setValueAtTime(130.81, ctx.currentTime); // C3
+
+  const oscG = ctx.createOscillator();
+  oscG.type = 'sine';
+  oscG.frequency.setValueAtTime(196.0, ctx.currentTime); // G3
+
+  const gGain = ctx.createGain();
+  gGain.gain.setValueAtTime(0.65, ctx.currentTime); // keep fifth slightly softer than root
+
+  oscC.connect(filter);
+  oscG.connect(gGain);
+  gGain.connect(filter);
+  filter.connect(g);
+  g.connect(ctx.destination);
+
+  oscC.start(ctx.currentTime);
+  oscG.start(ctx.currentTime);
+
+  droneGain = g;
+  droneOscC3 = oscC;
+  droneOscG3 = oscG;
+}
+
+function stopTanpuraDrone(): void {
+  const ctx = audioCtx;
+  const g = droneGain;
+  const oscC = droneOscC3;
+  const oscG = droneOscG3;
+
+  droneGain = null;
+  droneOscC3 = null;
+  droneOscG3 = null;
+
+  if (!ctx || !g) {
+    try {
+      oscC?.stop();
+      oscG?.stop();
+    } catch {
+      // ignore already stopped
+    }
+    return;
+  }
+
+  try {
+    const now = ctx.currentTime;
+    g.gain.cancelScheduledValues(now);
+    g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+    oscC?.stop(now + 0.1);
+    oscG?.stop(now + 0.1);
+  } catch {
+    // ignore stop errors
+  }
+}
+
+function playBansuriMelodyNote(ctx: AudioContext, dest: GainNode, freq: number, sustainSec: number): void {
   const now = ctx.currentTime;
+  const totalDur = FLUTE_ATTACK + sustainSec + FLUTE_RELEASE;
 
-  // Soft low-volume bansuri breath tone
-  const osc = ctx.createOscillator();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(freq, now);
+  // Warm wooden bamboo low-pass filter (~1400Hz)
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(1400, now);
+  filter.Q.setValueAtTime(0.7, now);
 
+  // Fundamental warm sine wave
+  const sineOsc = ctx.createOscillator();
+  sineOsc.type = 'sine';
+  sineOsc.frequency.setValueAtTime(freq, now);
+
+  // Very quiet same-pitch triangle wave for soft woody breath color
+  const triOsc = ctx.createOscillator();
+  triOsc.type = 'triangle';
+  triOsc.frequency.setValueAtTime(freq, now);
+  const triMix = ctx.createGain();
+  triMix.gain.setValueAtTime(0.11, now);
+
+  // Subtle slow vibrato (5Hz, very gentle pitch depth)
   const lfo = ctx.createOscillator();
   const lfoGain = ctx.createGain();
-  lfo.frequency.setValueAtTime(4.6, now);
-  lfoGain.gain.setValueAtTime(freq * 0.006, now);
+  lfo.type = 'sine';
+  lfo.frequency.setValueAtTime(5.0, now);
+  lfoGain.gain.setValueAtTime(freq * 0.0045, now);
   lfo.connect(lfoGain);
-  lfoGain.connect(osc.frequency);
+  lfoGain.connect(sineOsc.frequency);
+  lfoGain.connect(triOsc.frequency);
 
+  // Smooth attack (0.18s) -> gentle sustain -> soft release (0.35s)
   const env = ctx.createGain();
   env.gain.setValueAtTime(0.0001, now);
-  env.gain.exponentialRampToValueAtTime(0.55, now + 0.24);
-  env.gain.exponentialRampToValueAtTime(0.32, now + dur * 0.6);
-  env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  env.gain.exponentialRampToValueAtTime(1.0, now + FLUTE_ATTACK);
+  env.gain.setValueAtTime(0.92, now + FLUTE_ATTACK + sustainSec);
+  env.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
 
-  osc.connect(env);
+  sineOsc.connect(filter);
+  triOsc.connect(triMix);
+  triMix.connect(filter);
+  filter.connect(env);
   env.connect(dest);
-  osc.start(now);
+
+  sineOsc.start(now);
+  triOsc.start(now);
   lfo.start(now);
-  osc.stop(now + dur + 0.05);
-  lfo.stop(now + dur + 0.05);
 
-  // Subtle warm temple drone fifth underneath
-  if (musicStep % 2 === 0) {
-    const drone = ctx.createOscillator();
-    const droneEnv = ctx.createGain();
-    drone.type = 'sine';
-    drone.frequency.setValueAtTime(musicStep % 4 === 0 ? 130.81 : 196.0, now); // C3 / G3
-    droneEnv.gain.setValueAtTime(0.0001, now);
-    droneEnv.gain.exponentialRampToValueAtTime(0.18, now + 0.45);
-    droneEnv.gain.exponentialRampToValueAtTime(0.0001, now + dur + 1.1);
-    drone.connect(droneEnv);
-    droneEnv.connect(dest);
-    drone.start(now);
-    drone.stop(now + dur + 1.2);
-  }
-
-  // Delicate high festival chime accent
-  if (withChime) {
-    const chime = ctx.createOscillator();
-    const chimeEnv = ctx.createGain();
-    chime.type = 'sine';
-    chime.frequency.setValueAtTime(freq * 2, now + 0.12);
-    chimeEnv.gain.setValueAtTime(0.0001, now + 0.12);
-    chimeEnv.gain.exponentialRampToValueAtTime(0.16, now + 0.16);
-    chimeEnv.gain.exponentialRampToValueAtTime(0.0001, now + 1.65);
-    chime.connect(chimeEnv);
-    chimeEnv.connect(dest);
-    chime.start(now + 0.12);
-    chime.stop(now + 1.7);
-  }
+  sineOsc.stop(now + totalDur + 0.04);
+  triOsc.stop(now + totalDur + 0.04);
+  lfo.stop(now + totalDur + 0.04);
 }
 
 function scheduleNextAmbient(): void {
@@ -132,11 +212,12 @@ function scheduleNextAmbient(): void {
   if (!ctx) return;
   const dest = ensureMusicGain(ctx);
 
-  const [freq, dur, pause, withChime] = AMBIENT_PHRASE[musicStep % AMBIENT_PHRASE.length];
-  playAmbientNote(ctx, dest, freq, dur, withChime);
-  musicStep = (musicStep + 1) % AMBIENT_PHRASE.length;
+  const [freq, sustainSec, pauseAfterSec] = AMBIENT_MELODY[musicStep % AMBIENT_MELODY.length];
+  playBansuriMelodyNote(ctx, dest, freq, sustainSec);
+  musicStep = (musicStep + 1) % AMBIENT_MELODY.length;
 
-  musicTimer = window.setTimeout(scheduleNextAmbient, (dur + pause) * 1000);
+  const waitMs = (FLUTE_ATTACK + sustainSec + FLUTE_RELEASE * 0.45 + pauseAfterSec) * 1000;
+  musicTimer = window.setTimeout(scheduleNextAmbient, waitMs);
 }
 
 export function startAmbientMusic(): void {
@@ -144,10 +225,12 @@ export function startAmbientMusic(): void {
   const ctx = ensureCtx();
   if (!ctx) return;
   const dest = ensureMusicGain(ctx);
-  dest.gain.cancelScheduledValues(ctx.currentTime);
-  dest.gain.setValueAtTime(dest.gain.value || 0.001, ctx.currentTime);
-  dest.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime + 0.35);
+  const now = ctx.currentTime;
+  dest.gain.cancelScheduledValues(now);
+  dest.gain.setValueAtTime(Math.max(0.0001, dest.gain.value), now);
+  dest.gain.exponentialRampToValueAtTime(FLUTE_MASTER_VOL, now + 0.25);
 
+  startTanpuraDrone(ctx);
   musicRunning = true;
   scheduleNextAmbient();
 }
@@ -158,6 +241,7 @@ export function stopAmbientMusic(): void {
     window.clearTimeout(musicTimer);
     musicTimer = null;
   }
+  stopTanpuraDrone();
   if (audioCtx && musicGain) {
     try {
       const now = audioCtx.currentTime;
