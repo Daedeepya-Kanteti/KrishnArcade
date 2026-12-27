@@ -2,6 +2,10 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   ArrowDown,
   ArrowLeft,
@@ -16,10 +20,11 @@ import { PeacockFeatherIcon, MakhanPotIcon } from '../components/FestiveArtwork'
 import {
   createCourtyardRenderer,
   createFloatingFireflies,
+  createGlowSpriteTexture,
   createLanternPillar,
+  createStoneTileTextures,
   createTwinklingStars,
   disposeObject3D,
-  setupCourtyardLights,
 } from '../three/sceneUtils';
 import {
   createClayWaterPotProp,
@@ -810,106 +815,328 @@ export function MakhanChor({
     const container = mountRef.current;
     if (!container) return;
 
-    const studio = createCourtyardRenderer(container, 0x150d32, 0.028);
+    const FOG_COLOR = 0x080a22;
+    const studio = createCourtyardRenderer(container, FOG_COLOR, 0.044);
     const { renderer, scene, isSoftwareGl } = studio;
 
-    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-    const baseCamPos = new THREE.Vector3(0, 9.4, 9.6);
-    const lookTarget = new THREE.Vector3(0, 0.15, 0.2);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.22;
+    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Subtle IBL reflections on gold/brass without washing out night shadows
+    scene.environmentIntensity = 0.24;
+
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    const baseCamOffset = new THREE.Vector3(0, 6.4, 9.6);
+    const baseLookTarget = new THREE.Vector3(0, 0.22, -0.25);
+    const followOffset = new THREE.Vector3(0, 0, 0);
+
+    // Optional hardware-WebGL bloom pass for radiant lanterns, diyas, feather & butter pot
+    let composer: EffectComposer | null = null;
+    let bloomPass: UnrealBloomPass | null = null;
+    if (!isSoftwareGl) {
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.52, 0.55, 0.78);
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
+    }
 
     const updateCameraFit = () => {
       const w = Math.max(1, container.clientWidth);
       const h = Math.max(1, container.clientHeight);
       studio.resize(w, h, camera);
+      if (composer) {
+        composer.setSize(w, h);
+        composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      }
+      if (bloomPass) {
+        bloomPass.resolution.set(w, h);
+      }
       const aspect = w / h;
-      // Pull back gracefully on narrower viewports so the full 6x6 board is 100% visible
-      const pull = aspect < 1.15 ? 1.15 / Math.max(0.55, aspect) : 1.0;
-      baseCamPos.set(0, 8.6 * pull, 9.2 * pull);
-      camera.position.copy(baseCamPos);
-      camera.lookAt(lookTarget);
+      // Heroic 3/4 isometric elevation, gracefully pulling back on narrow screens
+      const pull = aspect < 1.2 ? 1.2 / Math.max(0.58, aspect) : 1.0;
+      baseCamOffset.set(0, 6.45 * pull, 9.85 * pull);
+      baseLookTarget.set(0, 0.2, -0.28);
+      camera.position.copy(baseCamOffset).add(followOffset);
+      camera.lookAt(baseLookTarget.x + followOffset.x, baseLookTarget.y, baseLookTarget.z + followOffset.z);
     };
     updateCameraFit();
 
-    setupCourtyardLights(scene, isSoftwareGl, 6);
-    const stars = createTwinklingStars(scene, 130, 16, 32);
-    const fireflies = createFloatingFireflies(scene, 24, 6.2, 0.6, 3.8, 6.2);
+    // Moody midnight-blue night lighting rig (low ambient + soft cool moonlight)
+    const hemi = new THREE.HemisphereLight(0x3a54a8, 0x2a140d, 0.28);
+    scene.add(hemi);
 
-    // Extended twilight courtyard ground plane faded by horizon fog
+    const moonLight = new THREE.DirectionalLight(0x8ab4ff, 0.72);
+    moonLight.position.set(-7.5, 11.5, 6.0);
+    if (!isSoftwareGl) {
+      moonLight.castShadow = true;
+      moonLight.shadow.mapSize.width = 2048;
+      moonLight.shadow.mapSize.height = 2048;
+      moonLight.shadow.camera.near = 1;
+      moonLight.shadow.camera.far = 36;
+      moonLight.shadow.camera.left = -7.5;
+      moonLight.shadow.camera.right = 7.5;
+      moonLight.shadow.camera.top = 7.5;
+      moonLight.shadow.camera.bottom = -7.5;
+      moonLight.shadow.bias = -0.0004;
+      moonLight.shadow.normalBias = 0.025;
+      moonLight.shadow.radius = 2.5;
+    }
+    scene.add(moonLight);
+
+    const coolRim = new THREE.DirectionalLight(0x2dd4bf, 0.34);
+    coolRim.position.set(8, 5, -9);
+    scene.add(coolRim);
+
+    const stars = createTwinklingStars(scene, 175, 15, 34);
+    const fireflies = createFloatingFireflies(scene, 32, 6.8, 0.5, 4.2, 6.8);
+
+    // Procedural radial glow texture & stone tile bump/roughness maps (zero external assets)
+    const glowTex = createGlowSpriteTexture();
+    const { bumpMap: stoneBump, roughnessMap: stoneRough } = createStoneTileTextures();
+
+    const makeGlowSprite = (colorHex: number, scale: number, opacity: number): THREE.Sprite => {
+      const mat = new THREE.SpriteMaterial({
+        map: glowTex,
+        color: colorHex,
+        transparent: true,
+        opacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const spr = new THREE.Sprite(mat);
+      spr.scale.set(scale, scale, 1);
+      return spr;
+    };
+
+    // Extended deep-night courtyard ground plane fading seamlessly into FogExp2
     const groundMat = new THREE.MeshStandardMaterial({
-      color: 0x1a113b,
-      roughness: 0.92,
+      color: 0x10132e,
+      roughness: 0.96,
       metalness: 0.04,
       flatShading: true,
     });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(54, 54), groundMat);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.58;
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // Elevated sandstone courtyard platform
+    // Elevated temple veranda sandstone plinth
     const boardSpan = GRID_SIZE * CELL + 0.55;
     const plinth = new THREE.Mesh(
-      new THREE.BoxGeometry(boardSpan, 0.55, boardSpan),
+      new THREE.BoxGeometry(boardSpan + 0.75, 0.56, boardSpan + 0.75),
       new THREE.MeshStandardMaterial({
-        color: 0x8b4d2e,
-        roughness: 0.85,
+        color: 0x5c3622,
+        roughness: 0.88,
         metalness: 0.06,
+        bumpMap: stoneBump,
+        bumpScale: 0.025,
         flatShading: true,
       })
     );
-    plinth.position.y = -0.28;
+    plinth.position.y = -0.285;
     plinth.receiveShadow = true;
     plinth.castShadow = true;
     scene.add(plinth);
 
-    // Carved gold rim around the elevated platform
-    const rimMat = new THREE.MeshStandardMaterial({
+    // Carved brass rim inlay around the 6x6 playing grid
+    const brassMat = new THREE.MeshStandardMaterial({
       color: 0xd97706,
-      roughness: 0.36,
-      metalness: 0.65,
+      roughness: 0.32,
+      metalness: 0.75,
+      emissive: 0x7c2d12,
+      emissiveIntensity: 0.14,
+      flatShading: true,
+    });
+    const wallStoneMat = new THREE.MeshStandardMaterial({
+      color: 0x8f5b38,
+      roughness: 0.86,
+      metalness: 0.05,
+      bumpMap: stoneBump,
+      bumpScale: 0.032,
+      flatShading: true,
+    });
+    const wallCapMat = new THREE.MeshStandardMaterial({
+      color: 0xb67b4d,
+      roughness: 0.74,
+      metalness: 0.08,
+      bumpMap: stoneBump,
+      bumpScale: 0.022,
       flatShading: true,
     });
     const rimEdges: Array<[number, number, number, number]> = [
-      [0, -boardSpan / 2 - 0.06, boardSpan + 0.24, 0.14],
-      [0, boardSpan / 2 + 0.06, boardSpan + 0.24, 0.14],
-      [-boardSpan / 2 - 0.06, 0, 0.14, boardSpan],
-      [boardSpan / 2 + 0.06, 0, 0.14, boardSpan],
+      [0, -boardSpan / 2 - 0.04, boardSpan + 0.22, 0.1],
+      [0, boardSpan / 2 + 0.04, boardSpan + 0.22, 0.1],
+      [-boardSpan / 2 - 0.04, 0, 0.1, boardSpan],
+      [boardSpan / 2 + 0.04, 0, 0.1, boardSpan],
     ];
     rimEdges.forEach(([x, z, rw, rd]) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.14, rd), rimMat);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.12, rd), brassMat);
       m.position.set(x, -0.02, z);
       scene.add(m);
     });
 
-    // Four corner glowing lantern pillars
-    const halfP = boardSpan / 2 + 0.42;
+    // Low sandstone parapet walls wrapping the temple veranda
+    const wallDist = boardSpan / 2 + 0.24;
+    const addParapetWall = (x: number, z: number, lenX: number, lenZ: number, height: number) => {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(lenX, height, lenZ), wallStoneMat);
+      body.position.set(x, height / 2 - 0.02, z);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      scene.add(body);
+
+      const cap = new THREE.Mesh(
+        new THREE.BoxGeometry(lenX + 0.09, 0.1, lenZ + 0.09),
+        wallCapMat
+      );
+      cap.position.set(x, height + 0.03, z);
+      cap.castShadow = true;
+      cap.receiveShadow = true;
+      scene.add(cap);
+    };
+
+    // Left, right, and rear veranda walls + low front curb (never blocks tiles)
+    addParapetWall(-wallDist, 0, 0.28, boardSpan + 0.56, 0.62);
+    addParapetWall(wallDist, 0, 0.28, boardSpan + 0.56, 0.62);
+    addParapetWall(0, -wallDist, boardSpan + 0.56, 0.28, 0.72);
+    addParapetWall(0, wallDist, boardSpan + 0.56, 0.22, 0.14);
+
+    // Subtle carved battlements along rear parapet wall
+    for (let i = -2; i <= 2; i++) {
+      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.22), wallCapMat);
+      merlon.position.set(i * 1.18, 0.88, -wallDist);
+      merlon.castShadow = true;
+      scene.add(merlon);
+    }
+
+    // Heroic rear temple archway framing the butter-pot courtyard
+    const archGroup = new THREE.Group();
+    archGroup.position.set(0, 0.02, -wallDist - 0.08);
+    [-2.15, 2.15].forEach((ax) => {
+      const pillarBase = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.3, 0.58), wallCapMat);
+      pillarBase.position.set(ax, 0.15, 0);
+      pillarBase.castShadow = true;
+      archGroup.add(pillarBase);
+
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 2.55, 8), wallStoneMat);
+      shaft.position.set(ax, 1.56, 0);
+      shaft.castShadow = true;
+      archGroup.add(shaft);
+
+      const capital = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.2, 0.54), brassMat);
+      capital.position.set(ax, 2.9, 0);
+      archGroup.add(capital);
+    });
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.34, 0.44), wallCapMat);
+    lintel.position.set(0, 3.16, 0);
+    lintel.castShadow = true;
+    archGroup.add(lintel);
+
+    const lintelTrim = new THREE.Mesh(new THREE.BoxGeometry(5.26, 0.08, 0.5), brassMat);
+    lintelTrim.position.set(0, 3.37, 0);
+    archGroup.add(lintelTrim);
+
+    const archCrest = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.48, 4), brassMat);
+    archCrest.position.set(0, 3.65, 0);
+    archCrest.rotation.y = Math.PI / 4;
+    archGroup.add(archCrest);
+    scene.add(archGroup);
+
+    // Warm glowing oil diyas lining the temple veranda parapet & archway
+    const diyaFlames: Array<{ flame: THREE.Mesh; halo: THREE.Sprite; phase: number }> = [];
+    const diyaClayMat = new THREE.MeshStandardMaterial({
+      color: 0xb45309,
+      roughness: 0.72,
+      flatShading: true,
+    });
+    const diyaFlameMat = new THREE.MeshStandardMaterial({
+      color: 0xfff8dc,
+      emissive: 0xffa726,
+      emissiveIntensity: 3.1,
+      roughness: 0.2,
+    });
+    const diyaBowlGeo = new THREE.CylinderGeometry(0.11, 0.065, 0.065, 7);
+    const diyaFlameGeo = new THREE.ConeGeometry(0.048, 0.13, 5);
+
+    const addDiya = (dx: number, dy: number, dz: number, idx: number) => {
+      const bowl = new THREE.Mesh(diyaBowlGeo, diyaClayMat);
+      bowl.position.set(dx, dy, dz);
+      scene.add(bowl);
+
+      const flame = new THREE.Mesh(diyaFlameGeo, diyaFlameMat);
+      flame.position.set(dx, dy + 0.085, dz);
+      scene.add(flame);
+
+      const halo = makeGlowSprite(0xffb74d, 0.92, 0.62);
+      halo.position.set(dx, dy + 0.09, dz);
+      scene.add(halo);
+      diyaFlames.push({ flame, halo, phase: idx * 1.13 });
+    };
+
+    // Rear parapet diyas
+    [-1.4, -0.45, 0.45, 1.4].forEach((dx, i) => addDiya(dx, 0.84, -wallDist, i));
+    // Left & right parapet diyas
+    [-1.8, 0, 1.8].forEach((dz, i) => {
+      addDiya(-wallDist, 0.74, dz, i + 4);
+      addDiya(wallDist, 0.74, dz, i + 8);
+    });
+    // Archway top diyas
+    [-1.2, 1.2].forEach((dx, i) => addDiya(dx, 3.45, -wallDist - 0.04, i + 12));
+
+    // Four corner glowing lantern pillars with real PointLights & additive halo sprites
+    const lanternLights: Array<{ light: THREE.PointLight; halo: THREE.Sprite; baseInt: number; phase: number }> = [];
+    const cornerPos = boardSpan / 2 + 0.28;
     [
-      [-halfP, -halfP],
-      [halfP, -halfP],
-      [-halfP, halfP],
-      [halfP, halfP],
+      [-cornerPos, -cornerPos],
+      [cornerPos, -cornerPos],
+      [-cornerPos, cornerPos],
+      [cornerPos, cornerPos],
     ].forEach(([lx, lz], i) => {
-      const pillar = createLanternPillar(2.2, i < 2);
-      pillar.position.set(lx, -0.58, lz);
+      const pillar = createLanternPillar(2.35, false);
+      pillar.position.set(lx, -0.02, lz);
       scene.add(pillar);
+
+      const lanternY = 2.22;
+      const pLight = new THREE.PointLight(0xffa63a, 6.2, 9.5, 1.65);
+      pLight.position.set(lx * 0.94, lanternY, lz * 0.94);
+      scene.add(pLight);
+
+      const halo = makeGlowSprite(0xffbd59, 2.35, 0.78);
+      halo.position.set(lx, lanternY, lz);
+      scene.add(halo);
+      lanternLights.push({ light: pLight, halo, baseInt: 6.2, phase: i * 1.7 });
     });
 
-    // 6x6 clickable tile meshes + exact floor-bound vision highlight slabs
+    // 6x6 clickable tile meshes with procedural stone bump & roughness maps
     const tileClickables: THREE.Mesh[] = [];
-    const visionOverlays = new Map<string, THREE.MeshStandardMaterial>();
+    const visionOverlays = new Map<string, { fill: THREE.MeshStandardMaterial; border: THREE.LineBasicMaterial }>();
     const tileGeo = new THREE.BoxGeometry(CELL - 0.06, 0.12, CELL - 0.06);
     const overlayGeo = new THREE.PlaneGeometry(CELL - 0.14, CELL - 0.14);
+    const hHalf = (CELL - 0.13) / 2;
+    const borderGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-hHalf, 0, -hHalf),
+      new THREE.Vector3(hHalf, 0, -hHalf),
+      new THREE.Vector3(hHalf, 0, hHalf),
+      new THREE.Vector3(-hHalf, 0, hHalf),
+      new THREE.Vector3(-hHalf, 0, -hHalf),
+    ]);
 
     for (let gy = 0; gy < GRID_SIZE; gy++) {
       for (let gx = 0; gx < GRID_SIZE; gx++) {
         const { x, z } = gridToWorld(gx, gy);
         const checker = (gx + gy) % 2 === 0;
         const tileMat = new THREE.MeshStandardMaterial({
-          color: checker ? 0xc28a58 : 0xa97246,
-          roughness: 0.78,
-          metalness: 0.04,
-          flatShading: true,
+          color: checker ? 0xb88152 : 0x8e5d38,
+          roughness: 0.88,
+          roughnessMap: stoneRough,
+          bumpMap: stoneBump,
+          bumpScale: 0.036,
+          metalness: 0.06,
+          flatShading: false,
         });
         const tile = new THREE.Mesh(tileGeo, tileMat);
         tile.position.set(x, -0.04, z);
@@ -918,14 +1145,14 @@ export function MakhanChor({
         scene.add(tile);
         tileClickables.push(tile);
 
-        // Exact tile-bound vision highlight slab (hidden when safe)
+        // Exact tile-bound radiant vision highlight slab + crisp glowing border
         const vMat = new THREE.MeshStandardMaterial({
-          color: 0xea580c,
-          emissive: 0xdc2626,
-          emissiveIntensity: 0.9,
+          color: 0xff6b1a,
+          emissive: 0xef4444,
+          emissiveIntensity: 1.9,
           transparent: true,
           opacity: 0,
-          roughness: 0.4,
+          roughness: 0.35,
           depthWrite: false,
           polygonOffset: true,
           polygonOffsetFactor: -1,
@@ -935,22 +1162,47 @@ export function MakhanChor({
         vMesh.rotation.x = -Math.PI / 2;
         vMesh.position.set(x, 0.028, z);
         scene.add(vMesh);
-        visionOverlays.set(coordKey(gx, gy), vMat);
+
+        const bMat = new THREE.LineBasicMaterial({
+          color: 0xfbbf24,
+          transparent: true,
+          opacity: 0,
+        });
+        const borderLine = new THREE.Line(borderGeo, bMat);
+        borderLine.position.set(x, 0.036, z);
+        scene.add(borderLine);
+
+        visionOverlays.set(coordKey(gx, gy), { fill: vMat, border: bMat });
       }
     }
 
-    // Hero Krishna model
+    // Hero Krishna model + glowing peacock-feather halo sprite
     const krishnaObj = createKrishnaModel();
+    const featherHalo = makeGlowSprite(0x2dd4bf, 0.85, 0.62);
+    featherHalo.position.set(0.14, 1.46, 0.02);
+    krishnaObj.add(featherHalo);
     scene.add(krishnaObj);
 
     // Dynamic level group (obstacles, butter pot, guards)
     const levelGroup = new THREE.Group();
     scene.add(levelGroup);
 
+    // Dedicated golden hovering PointLight & halo above the Makhan butter pot
+    const potLight = new THREE.PointLight(0xffcf5c, 7.2, 8.2, 1.55);
+    scene.add(potLight);
+    const potHalo = makeGlowSprite(0xfcd34d, 2.15, 0.72);
+    scene.add(potHalo);
+
     let potObj: THREE.Group | null = null;
     const guardModels = new Map<
       string,
-      { group: THREE.Group; halo: THREE.Group; lanternGlow: THREE.MeshStandardMaterial; targetYaw: number }
+      {
+        group: THREE.Group;
+        halo: THREE.Group;
+        lanternGlow: THREE.MeshStandardMaterial;
+        lanternHalo: THREE.Sprite;
+        targetYaw: number;
+      }
     >();
 
     // Particle burst pool
@@ -996,19 +1248,24 @@ export function MakhanChor({
         });
       });
 
-      visionOverlays.forEach((mat, key) => {
+      visionOverlays.forEach(({ fill, border }, key) => {
         if (dangerKeys.has(key)) {
-          mat.color.setHex(0xf97316);
-          mat.emissive.setHex(0xdc2626);
-          mat.emissiveIntensity = 1.15;
-          mat.opacity = 0.62;
+          fill.color.setHex(0xf97316);
+          fill.emissive.setHex(0xdc2626);
+          fill.emissiveIntensity = 1.85;
+          fill.opacity = 0.56;
+          border.color.setHex(0xfef08a);
+          border.opacity = 0.85;
         } else if (calmKeys.has(key)) {
-          mat.color.setHex(0x2dd4bf);
-          mat.emissive.setHex(0x0d9488);
-          mat.emissiveIntensity = 0.7;
-          mat.opacity = 0.34;
+          fill.color.setHex(0x2dd4bf);
+          fill.emissive.setHex(0x0d9488);
+          fill.emissiveIntensity = 1.25;
+          fill.opacity = 0.34;
+          border.color.setHex(0x99f6e4);
+          border.opacity = 0.65;
         } else {
-          mat.opacity = 0;
+          fill.opacity = 0;
+          border.opacity = 0;
         }
       });
     };
@@ -1019,7 +1276,12 @@ export function MakhanChor({
         if (!entry) return;
         entry.targetYaw = DIR_YAW[g.facing];
         entry.halo.visible = g.distractedTurns > 0;
-        entry.lanternGlow.emissive.setHex(g.distractedTurns > 0 ? 0x2dd4bf : 0xf97316);
+        const distracted = g.distractedTurns > 0;
+        entry.lanternGlow.emissive.setHex(distracted ? 0x2dd4bf : 0xff7a1a);
+        entry.lanternGlow.emissiveIntensity = distracted ? 2.4 : 2.9;
+        (entry.lanternHalo.material as THREE.SpriteMaterial).color.setHex(
+          distracted ? 0x2dd4bf : 0xff8c2b
+        );
       });
     };
 
@@ -1039,26 +1301,32 @@ export function MakhanChor({
         levelGroup.add(prop);
       });
 
-      // Golden glowing butter pot
+      // Golden glowing butter pot + hovering golden PointLight & halo
       potObj = createMakhanPotModel();
       const potW = gridToWorld(lvl.pot.x, lvl.pot.y);
       potObj.position.set(potW.x, 0.02, potW.z);
       levelGroup.add(potObj);
+      potLight.position.set(potW.x, 1.35, potW.z);
+      potHalo.position.set(potW.x, 0.68, potW.z);
 
-      // Guards
+      // Guards with glowing handheld lantern halos
       guardsRef.current.forEach((g) => {
         const gm = createGuardModel(g.role);
         const gw = gridToWorld(g.x, g.y);
         gm.group.position.set(gw.x, 0.02, gw.z);
         gm.group.rotation.y = DIR_YAW[g.facing];
+        const lHalo = makeGlowSprite(0xff8c2b, 0.88, 0.65);
+        lHalo.position.set(0, 0.62, -0.34);
+        gm.group.add(lHalo);
         levelGroup.add(gm.group);
-        guardModels.set(g.id, { ...gm, targetYaw: DIR_YAW[g.facing] });
+        guardModels.set(g.id, { ...gm, lanternHalo: lHalo, targetYaw: DIR_YAW[g.facing] });
       });
 
       // Place Krishna flush at start
       const sw = gridToWorld(lvl.start.x, lvl.start.y);
       krishnaObj.position.set(sw.x, 0.02, sw.z);
       krishnaObj.rotation.y = DIR_YAW.N;
+      followOffset.set(sw.x * 0.24, 0, sw.z * 0.18);
 
       syncGuards();
       syncVision();
@@ -1120,11 +1388,34 @@ export function MakhanChor({
       stars.update(elapsed);
       fireflies.update(elapsed, dt);
 
-      // Gentle butter-pot pulse & spin
+      // Flickering courtyard lantern PointLights & halos
+      lanternLights.forEach((l) => {
+        const flick = 1 + Math.sin(elapsed * 5.2 + l.phase) * 0.09 + Math.sin(elapsed * 11.7 + l.phase) * 0.04;
+        l.light.intensity = l.baseInt * flick;
+        l.halo.scale.setScalar(2.3 * (0.94 + flick * 0.06));
+      });
+
+      // Flickering parapet & archway oil diyas
+      diyaFlames.forEach((d) => {
+        const f = 0.86 + Math.sin(elapsed * 8.4 + d.phase) * 0.14 + Math.cos(elapsed * 13.1 + d.phase) * 0.06;
+        d.flame.scale.set(1, f, 1);
+        d.halo.scale.setScalar(0.86 * f + 0.12);
+      });
+
+      // Gentle butter-pot pulse, spin & radiant golden PointLight breathing
       if (potObj) {
-        potObj.rotation.y = elapsed * 0.7;
-        potObj.position.y = 0.04 + Math.sin(elapsed * 2.6) * 0.06;
+        const bob = Math.sin(elapsed * 2.6) * 0.065;
+        potObj.rotation.y = elapsed * 0.72;
+        potObj.position.y = 0.04 + bob;
+        potLight.intensity = 7.0 + Math.sin(elapsed * 3.2) * 1.4;
+        potHalo.position.y = 0.66 + bob;
+        const ps = 2.05 + Math.sin(elapsed * 2.8) * 0.28;
+        potHalo.scale.set(ps, ps, 1);
       }
+
+      // Peacock feather crown gentle shimmer
+      const fPulse = 0.78 + Math.sin(elapsed * 3.8) * 0.14;
+      featherHalo.scale.set(fPulse, fPulse, 1);
 
       // Smooth Krishna gliding, parabolic hop & startled hop-back recoil
       if (recoilRef.current) {
@@ -1170,11 +1461,11 @@ export function MakhanChor({
         }
       });
 
-      // Subtle pulse on active danger tiles
-      const pulse = 0.52 + Math.sin(elapsed * 4.2) * 0.14;
-      visionOverlays.forEach((mat) => {
-        if (mat.opacity > 0.4) {
-          mat.opacity = pulse;
+      // Radiant pulse on active guard vision floor tiles
+      const pulse = 0.46 + Math.sin(elapsed * 4.2) * 0.14;
+      visionOverlays.forEach(({ fill }) => {
+        if (fill.opacity > 0.4) {
+          fill.opacity = pulse;
         }
       });
 
@@ -1199,21 +1490,35 @@ export function MakhanChor({
         (p.mesh.material as THREE.MeshBasicMaterial).opacity = t;
       }
 
-      // Subtle camera shake when caught
+      // Smooth heroic 3/4 camera gently following Krishna + impact shake
+      followOffset.x = THREE.MathUtils.damp(followOffset.x, krishnaObj.position.x * 0.24, 4.2, dt);
+      followOffset.z = THREE.MathUtils.damp(followOffset.z, krishnaObj.position.z * 0.18, 4.2, dt);
+
+      let shakeX = 0;
+      let shakeY = 0;
       if (shakeRef.current > 0) {
         shakeRef.current = Math.max(0, shakeRef.current - dt);
-        const s = shakeRef.current * 0.45;
-        camera.position.set(
-          baseCamPos.x + (Math.random() - 0.5) * s,
-          baseCamPos.y + (Math.random() - 0.5) * s,
-          baseCamPos.z
-        );
-      } else {
-        camera.position.copy(baseCamPos);
+        const s = shakeRef.current * 0.42;
+        shakeX = (Math.random() - 0.5) * s;
+        shakeY = (Math.random() - 0.5) * s;
       }
-      camera.lookAt(lookTarget);
 
-      renderer.render(scene, camera);
+      camera.position.set(
+        baseCamOffset.x + followOffset.x + shakeX,
+        baseCamOffset.y + shakeY,
+        baseCamOffset.z + followOffset.z
+      );
+      camera.lookAt(
+        baseLookTarget.x + followOffset.x,
+        baseLookTarget.y,
+        baseLookTarget.z + followOffset.z
+      );
+
+      if (composer) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
       frameId = studio.scheduleNext(tick);
     };
 
@@ -1229,6 +1534,16 @@ export function MakhanChor({
         (p.mesh.material as THREE.Material).dispose();
       });
       pGeo.dispose();
+      borderGeo.dispose();
+      if (composer) {
+        composer.dispose();
+      }
+      if (bloomPass) {
+        bloomPass.dispose();
+      }
+      glowTex.dispose();
+      stoneBump.dispose();
+      stoneRough.dispose();
       sceneApiRef.current = null;
       studio.dispose();
     };
@@ -1303,51 +1618,48 @@ export function MakhanChor({
 
   return (
     <div
-      className={`relative w-full h-screen overflow-hidden bg-[#150d32] flex flex-col ${
+      className={`relative w-full h-screen overflow-hidden bg-[#080a22] flex flex-col ${
         showCaughtFlash ? 'animate-caught-shake' : ''
       }`}
     >
-      {/* Isolated Full-Viewport 3D WebGL Mount */}
-      <div ref={mountRef} className="absolute inset-0 z-0" />
-
-      {/* Brief Red Flash on Caught */}
-      {showCaughtFlash && (
-        <div
-          key={caughtFlashKey}
-          aria-hidden="true"
-          className="fixed inset-0 z-20 pointer-events-none animate-caught-flash bg-[radial-gradient(ellipse_at_center,rgba(239,68,68,0.18)_0%,rgba(220,38,38,0.56)_100%)]"
+      {/* Slim Non-Overlapping Top Bar */}
+      <div className="relative z-20 shrink-0">
+        <GameHeader
+          compact
+          title="Makhan Chor 3D"
+          hint={`${currentLevel.title} · Arrows/WASD or click tiles · F distracts`}
+          statLabel="Moves"
+          statValue={`${movesLeft}/${currentLevel.maxMoves}`}
+          secondaryLabel="Level"
+          secondaryValue={`${currentLevel.level} / ${LEVELS.length}`}
+          muted={muted}
+          onToggleMute={onToggleMute}
+          onOpenLevels={() => {
+            clearAutoTimers();
+            setLevelSelectOpen(true);
+          }}
+          onBack={() => {
+            clearAutoTimers();
+            onBack();
+          }}
         />
-      )}
-
-      {/* Top HUD */}
-      <div className="relative z-10 pointer-events-none">
-        <div className="pointer-events-auto">
-          <GameHeader
-            title="Makhan Chor 3D"
-            hint={`${currentLevel.title} · Arrows/WASD or click tiles · F distracts a guard`}
-            statLabel="Moves Left"
-            statValue={`${movesLeft}/${currentLevel.maxMoves}`}
-            secondaryLabel="Level"
-            secondaryValue={`${currentLevel.level} / ${LEVELS.length}`}
-            muted={muted}
-            onToggleMute={onToggleMute}
-            onOpenLevels={() => {
-              clearAutoTimers();
-              setLevelSelectOpen(true);
-            }}
-            onBack={() => {
-              clearAutoTimers();
-              onBack();
-            }}
-          />
-        </div>
       </div>
 
-      {/* Unobstructed center 3D scene */}
-      <div className="flex-1 pointer-events-none" />
+      {/* Dedicated Unobstructed 3D Courtyard Viewport (zero header overlap) */}
+      <div className="relative flex-1 min-h-0">
+        <div ref={mountRef} className="absolute inset-0 z-0" />
 
-      {/* Compact Bottom Control Dock (no backdrop-blur over WebGL) */}
-      <div className="relative z-10 w-full px-3 pb-4 flex flex-col items-center gap-2 pointer-events-none">
+        {/* Brief Red Flash on Caught */}
+        {showCaughtFlash && (
+          <div
+            key={caughtFlashKey}
+            aria-hidden="true"
+            className="fixed inset-0 z-30 pointer-events-none animate-caught-flash bg-[radial-gradient(ellipse_at_center,rgba(239,68,68,0.18)_0%,rgba(220,38,38,0.56)_100%)]"
+          />
+        )}
+
+        {/* Compact Bottom Control Dock overlaid strictly at bottom edge */}
+        <div className="absolute inset-x-0 bottom-0 z-10 w-full px-3 pb-3 sm:pb-4 flex flex-col items-center gap-1.5 pointer-events-none">
         <p
           className={`text-xs font-medium rounded-md px-3 py-1 border ${
             lowMoves && phase === 'PLAYING'
@@ -1458,6 +1770,7 @@ export function MakhanChor({
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
+        </div>
         </div>
       </div>
 

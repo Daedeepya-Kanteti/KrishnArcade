@@ -183,7 +183,10 @@ export function disposeObject3D(root: THREE.Object3D): void {
         if (std.map) textures.add(std.map);
         if (std.emissiveMap) textures.add(std.emissiveMap);
         if (std.roughnessMap) textures.add(std.roughnessMap);
+        if (std.bumpMap) textures.add(std.bumpMap);
         if (std.normalMap) textures.add(std.normalMap);
+        const spr = m as THREE.SpriteMaterial;
+        if (spr.map) textures.add(spr.map);
       });
     }
   });
@@ -191,6 +194,126 @@ export function disposeObject3D(root: THREE.Object3D): void {
   geometries.forEach((g) => g.dispose());
   materials.forEach((m) => m.dispose());
   textures.forEach((t) => t.dispose());
+}
+
+/** Soft radial glow texture for additive lantern, diya, feather, and butter-pot halos. */
+export function createGlowSpriteTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    g.addColorStop(0.0, 'rgba(255, 250, 232, 1.0)');
+    g.addColorStop(0.22, 'rgba(255, 214, 128, 0.72)');
+    g.addColorStop(0.55, 'rgba(245, 158, 11, 0.22)');
+    g.addColorStop(1.0, 'rgba(245, 158, 11, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Procedural carved sandstone bump & roughness maps so floor tiles catch lantern light. */
+export function createStoneTileTextures(): {
+  bumpMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const size = 256;
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bCtx = bumpCanvas.getContext('2d');
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const rCtx = roughCanvas.getContext('2d');
+
+  if (bCtx && rCtx) {
+    // Base mid-tone height & smooth-ish worn sandstone center
+    bCtx.fillStyle = '#929292';
+    bCtx.fillRect(0, 0, size, size);
+
+    rCtx.fillStyle = '#b4b4b4';
+    rCtx.fillRect(0, 0, size, size);
+
+    // Subtle procedural stone grain & speckles
+    let seed = 4219;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    for (let i = 0; i < 1600; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const w = 1.5 + rand() * 5.5;
+      const h = 1.5 + rand() * 5.5;
+      const bv = Math.floor(110 + rand() * 80);
+      bCtx.fillStyle = `rgba(${bv},${bv},${bv},0.28)`;
+      bCtx.fillRect(x, y, w, h);
+
+      const rv = Math.floor(130 + rand() * 90);
+      rCtx.fillStyle = `rgba(${rv},${rv},${rv},0.24)`;
+      rCtx.fillRect(x, y, w, h);
+    }
+
+    // Subtle carved inner bevel border & weathered slab grooves
+    bCtx.strokeStyle = 'rgba(220,220,220,0.45)';
+    bCtx.lineWidth = 4;
+    bCtx.strokeRect(14, 14, size - 28, size - 28);
+
+    bCtx.strokeStyle = 'rgba(42,42,42,0.75)';
+    bCtx.lineWidth = 10;
+    bCtx.strokeRect(5, 5, size - 10, size - 10);
+
+    // Rougher mortar edges, slightly glossier worn center
+    const centerGrad = rCtx.createRadialGradient(
+      size / 2,
+      size / 2,
+      size * 0.1,
+      size / 2,
+      size / 2,
+      size * 0.62
+    );
+    centerGrad.addColorStop(0, 'rgba(95,95,95,0.45)');
+    centerGrad.addColorStop(1, 'rgba(235,235,235,0.48)');
+    rCtx.fillStyle = centerGrad;
+    rCtx.fillRect(0, 0, size, size);
+
+    // Hairline stone cracks for handcrafted feel
+    bCtx.strokeStyle = 'rgba(55,55,55,0.42)';
+    bCtx.lineWidth = 1.5;
+    for (let c = 0; c < 4; c++) {
+      bCtx.beginPath();
+      let cx = 24 + rand() * (size - 48);
+      let cy = 24 + rand() * (size - 48);
+      bCtx.moveTo(cx, cy);
+      for (let s = 0; s < 4; s++) {
+        cx += (rand() - 0.5) * 36;
+        cy += (rand() - 0.5) * 36;
+        bCtx.lineTo(cx, cy);
+      }
+      bCtx.stroke();
+    }
+  }
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = THREE.ClampToEdgeWrapping;
+  bumpMap.wrapT = THREE.ClampToEdgeWrapping;
+  bumpMap.needsUpdate = true;
+
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = THREE.ClampToEdgeWrapping;
+  roughnessMap.wrapT = THREE.ClampToEdgeWrapping;
+  roughnessMap.needsUpdate = true;
+
+  return { bumpMap, roughnessMap };
 }
 
 export function setupCourtyardLights(
