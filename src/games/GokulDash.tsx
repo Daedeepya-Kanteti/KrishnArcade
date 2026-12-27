@@ -1178,7 +1178,7 @@ export function GokulDash({
         {/* Floating Feedback Callout */}
         {callout && (
           <div
-            key={callout.id}
+            key={`callout-${callout.id}`}
             className={`pointer-events-none absolute left-1/2 top-10 z-20 font-display text-2xl sm:text-3xl font-bold whitespace-nowrap drop-shadow-[0_2px_16px_rgba(0,0,0,0.95)] animate-callout ${
               callout.tone === 'gold'
                 ? 'text-amber-200'

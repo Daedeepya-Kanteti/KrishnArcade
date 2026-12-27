@@ -68,7 +68,7 @@ export function FestiveBackdrop() {
       {/* Soft glowing lantern bokeh orbs */}
       {BOKEH_ORBS.map((orb, idx) => (
         <span
-          key={idx}
+          key={`orb-${idx}`}
           className="absolute rounded-full"
           style={{
             top: orb.top,
@@ -88,7 +88,7 @@ export function FestiveBackdrop() {
       {/* Twinkling multi-depth starfield */}
       {STARS.map((star, idx) => (
         <span
-          key={idx}
+          key={`star-${idx}`}
           className="absolute rounded-full bg-amber-100"
           style={{
             top: star.top,
@@ -176,7 +176,7 @@ export function FestiveBackdrop() {
       {/* Gently drifting marigold petals */}
       {MARIGOLD_PETALS.map((petal, idx) => (
         <span
-          key={idx}
+          key={`petal-${idx}`}
           className="absolute -top-6 rounded-full"
           style={{
             left: petal.left,
@@ -193,7 +193,7 @@ export function FestiveBackdrop() {
       {/* Iridescent peacock feathers */}
       {FEATHERS.map((f, idx) => (
         <svg
-          key={idx}
+          key={`feather-${idx}`}
           viewBox="0 0 32 48"
           className="absolute -top-12"
           style={{

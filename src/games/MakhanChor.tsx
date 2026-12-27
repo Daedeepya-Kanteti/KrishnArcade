@@ -1638,7 +1638,7 @@ export function MakhanChor({
         {/* Floating Feedback Callout */}
         {callout && (
           <div
-            key={callout.id}
+            key={`callout-${callout.id}`}
             className={`pointer-events-none absolute left-1/2 top-8 z-20 font-display text-2xl sm:text-3xl font-bold whitespace-nowrap drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] animate-callout ${
               callout.tone === 'red'
                 ? 'text-red-300'
@@ -1654,7 +1654,7 @@ export function MakhanChor({
         {/* Brief Red Flash on Caught */}
         {showCaughtFlash && (
           <div
-            key={caughtFlashKey}
+            key={`caught-flash-${caughtFlashKey}`}
             aria-hidden="true"
             className="fixed inset-0 z-30 pointer-events-none animate-caught-flash bg-[radial-gradient(ellipse_at_center,rgba(239,68,68,0.18)_0%,rgba(220,38,38,0.56)_100%)]"
           />
