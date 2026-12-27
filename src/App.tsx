@@ -459,19 +459,24 @@ export default function App() {
       {view === 'hub' && (
         <div className="relative z-10 min-h-screen flex flex-col">
           {/* Top Bar */}
-          <header className="safe-top-header safe-x w-full max-w-6xl mx-auto px-4 sm:px-8 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3">
+          <header className="safe-top-header safe-x w-full max-w-6xl mx-auto px-4 sm:px-8 pt-5 pb-3 flex flex-col md:flex-row items-center justify-center gap-3 md:gap-4">
             <a
               href="#top"
+              aria-label="KrishnArcade Home"
               onClick={(e) => {
                 e.preventDefault();
                 setView('hub');
               }}
-              className="font-display text-xl sm:text-2xl font-bold tracking-wider text-cream whitespace-nowrap shrink-0 transition-opacity hover:opacity-90"
+              className="shrink-0 inline-flex items-center justify-center transition-transform duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
             >
-              KrishnArcade
+              <img
+                src="/logo.png"
+                alt="KrishnArcade"
+                className="object-contain w-10 h-10 md:w-12 md:h-12 drop-shadow-[0_0_10px_rgba(251,191,36,0.4)]"
+              />
             </a>
 
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
               {/* Festival Score Badge */}
               <div
                 aria-label={`Festival Score ${stats.festivalScore}`}
@@ -607,8 +612,8 @@ export default function App() {
               <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-400 animate-title-glow leading-[1.12]">
                 KrishnArcade
               </h1>
-              <p className="mt-3 text-base sm:text-lg text-cream-muted leading-relaxed">
-                Playful Krishnashtami Mini-Games, Reimagined
+              <p className="mt-3 text-base sm:text-lg tracking-[0.06em] text-amber-100/85 leading-relaxed">
+                Relive the Wonder of Vrindavan.
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                 <button
