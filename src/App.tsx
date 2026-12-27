@@ -16,16 +16,16 @@ import {
   DahiHandiCardArt,
   DiyaIcon,
   GokulDashCardArt,
-  HideSeekCardArt,
   KaliyaCardArt,
   MakhanCardArt,
+  MatkaSmashCardArt,
   PeacockFeatherIcon,
 } from './components/FestiveArtwork';
 import { MakhanChor } from './games/MakhanChor';
 import { KaliyaDodge } from './games/KaliyaDodge';
 import { DahiHandi } from './games/DahiHandi';
 import { GokulDash } from './games/GokulDash';
-import { VrindavanHideSeek } from './games/VrindavanHideSeek';
+import { MatkaSmash } from './games/MatkaSmash';
 import {
   clearPlayerFromLeaderboard,
   LeaderboardGameId,
@@ -42,7 +42,7 @@ import {
 } from './utils/sound';
 import { ArcadeStats, loadStats, resetStats, saveStats } from './utils/storage';
 
-type View = 'hub' | 'makhan' | 'kaliya' | 'dahi' | 'gokul' | 'hideseek';
+type View = 'hub' | 'makhan' | 'kaliya' | 'dahi' | 'gokul' | 'matka';
 
 export default function App() {
   const [view, setView] = useState<View>('hub');
@@ -96,7 +96,7 @@ export default function App() {
             next.kaliyaLevelsCleared +
             next.dahiLevelsCleared +
             next.gokulLevelsCleared +
-            next.hideseekLevelsCleared;
+            next.matkaLevelsCleared;
           const updatedBoard = recordLeaderboardScore({
             username: playerName,
             game,
@@ -182,18 +182,18 @@ export default function App() {
     [updateAndRecord]
   );
 
-  const handleHideSeekResult = useCallback(
+  const handleMatkaResult = useCallback(
     (deltaScore: number, runScore: number, levelCleared: number) => {
       updateAndRecord(
-        'hideseek',
+        'matka',
         (curr) => ({
           ...curr,
           festivalScore: curr.festivalScore + deltaScore,
-          hideseekLevelsCleared: Math.max(curr.hideseekLevelsCleared, levelCleared),
-          hideseekBestScore: Math.max(curr.hideseekBestScore, runScore),
+          matkaLevelsCleared: Math.max(curr.matkaLevelsCleared, levelCleared),
+          matkaBestScore: Math.max(curr.matkaBestScore, runScore),
         }),
-        (next) => Math.max(next.hideseekBestScore, runScore),
-        (next) => Math.max(next.hideseekLevelsCleared, levelCleared)
+        (next) => Math.max(next.matkaBestScore, runScore),
+        (next) => Math.max(next.matkaLevelsCleared, levelCleared)
       );
     },
     [updateAndRecord]
@@ -494,35 +494,35 @@ export default function App() {
                 </div>
               </article>
 
-              {/* Card 5: Vrindavan Hide & Seek 3D */}
+              {/* Card 5: Matka Smash 3D */}
               <article
-                onClick={() => openGame('hideseek')}
-                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-emerald-300/25 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-emerald-300/65 hover:shadow-[0_22px_48px_rgba(52,211,153,0.18)] active:scale-[0.985]"
+                onClick={() => openGame('matka')}
+                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-orange-300/28 overflow-hidden flex flex-col w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-1rem)] transition-all duration-200 hover:-translate-y-1.5 hover:border-orange-300/68 hover:shadow-[0_22px_48px_rgba(251,146,60,0.2)] active:scale-[0.985]"
               >
-                <div className="aspect-[16/9] w-full overflow-hidden border-b border-emerald-300/20 bg-[#0d2234]">
+                <div className="aspect-[16/9] w-full overflow-hidden border-b border-orange-300/20 bg-[#1b1330]">
                   <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
-                    <HideSeekCardArt />
+                    <MatkaSmashCardArt />
                   </div>
                 </div>
                 <div className="p-5 sm:p-6 flex flex-col flex-1">
-                  <div className="text-xs font-medium text-emerald-200/90 mb-1.5">
-                    3D Hide &amp; Seek · 6 Heroes · 10 Levels
+                  <div className="text-xs font-medium text-orange-200/90 mb-1.5">
+                    3D Slingshot · Combos · 10 Levels
                   </div>
                   <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
-                    Vrindavan Hide &amp; Seek 3D
+                    Matka Smash 3D
                   </h2>
                   <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
-                    Choose a Vrindavan hero to evade lantern cones or spot giggling friends behind cover.
+                    Pull back, arc your pebble across moonlit arches, and shatter swaying clay pots while dodging bronze decoys.
                   </p>
-                  <div className="mt-5 pt-4 border-t border-emerald-300/15 flex items-center justify-between gap-3">
+                  <div className="mt-5 pt-4 border-t border-orange-300/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
-                      Cleared: <strong className="text-cream">{stats.hideseekLevelsCleared}/10</strong>
+                      Cleared: <strong className="text-cream">{stats.matkaLevelsCleared}/10</strong>
                     </span>
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        openGame('hideseek');
+                        openGame('matka');
                       }}
                       className="arcade-btn arcade-btn-gold gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
                     >
@@ -638,17 +638,17 @@ export default function App() {
         />
       )}
 
-      {view === 'hideseek' && (
-        <VrindavanHideSeek
+      {view === 'matka' && (
+        <MatkaSmash
           playerName={playerName}
-          bestScore={stats.hideseekBestScore}
-          levelsCleared={stats.hideseekLevelsCleared}
+          bestScore={stats.matkaBestScore}
+          levelsCleared={stats.matkaLevelsCleared}
           muted={muted}
           onToggleMute={toggleMute}
           onBack={() => setView('hub')}
           onSwitchPlayer={() => setShowSwitchModal(true)}
-          onOpenLeaderboard={() => openLeaderboard('hideseek')}
-          onRecordResult={handleHideSeekResult}
+          onOpenLeaderboard={() => openLeaderboard('matka')}
+          onRecordResult={handleMatkaResult}
         />
       )}
 

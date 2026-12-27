@@ -605,79 +605,136 @@ export function playKaliyaSplash(): void {
   noise.start(now);
 }
 
-export function playTagFoundSound(): void {
+export function playSlingshotRelease(): void {
   const ctx = ensureCtx();
   if (!ctx) return;
   const now = ctx.currentTime;
-  [587.33, 783.99, 1046.5].forEach((f, idx) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    const start = now + idx * 0.055;
-    osc.frequency.setValueAtTime(f, start);
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.14, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.3);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.32);
-  });
-}
 
-export function playPebbleRipple(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(420, now);
-  osc.frequency.exponentialRampToValueAtTime(220, now + 0.14);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.11, now + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.21);
-}
-
-export function playAbilitySound(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [523.25, 659.25, 987.77].forEach((f, idx) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    const start = now + idx * 0.04;
-    osc.frequency.setValueAtTime(f, start);
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.1, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.26);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.28);
-  });
-}
-
-export function playAlertPing(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
+  // Taut elastic snap + brief upward whoosh
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = 'triangle';
-  osc.frequency.setValueAtTime(520, now);
-  osc.frequency.exponentialRampToValueAtTime(340, now + 0.12);
+  osc.frequency.setValueAtTime(160, now);
+  osc.frequency.exponentialRampToValueAtTime(420, now + 0.06);
+  osc.frequency.exponentialRampToValueAtTime(110, now + 0.16);
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.08, now + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+  gain.gain.exponentialRampToValueAtTime(0.16, now + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start(now);
-  osc.stop(now + 0.15);
+  osc.stop(now + 0.19);
+
+  // Subtle air flick noise
+  const bufSize = Math.floor(ctx.sampleRate * 0.09);
+  const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+  }
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(900, now);
+  filter.frequency.exponentialRampToValueAtTime(2100, now + 0.08);
+  filter.Q.setValueAtTime(1.4, now);
+  const nGain = ctx.createGain();
+  nGain.gain.setValueAtTime(0.09, now);
+  nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+  noise.connect(filter);
+  filter.connect(nGain);
+  nGain.connect(ctx.destination);
+  noise.start(now);
+}
+
+export function playMatkaShatter(comboMult = 1): void {
+  const ctx = ensureCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const pitch = Math.min(1.45, 0.96 + (Math.max(1, comboMult) - 1) * 0.12);
+
+  // Crisp terracotta impact crack noise burst
+  const bufSize = Math.floor(ctx.sampleRate * 0.24);
+  const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) {
+    const t = i / bufSize;
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 1.9);
+  }
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(2400 * pitch, now);
+  filter.Q.setValueAtTime(0.85, now);
+  const nGain = ctx.createGain();
+  nGain.gain.setValueAtTime(0.24, now);
+  nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+  noise.connect(filter);
+  filter.connect(nGain);
+  nGain.connect(ctx.destination);
+  noise.start(now);
+
+  // High ceramic shard pings staggered rapidly
+  [1320, 1760, 2240, 1540].forEach((base, idx) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    const start = now + idx * 0.022;
+    osc.frequency.setValueAtTime(base * pitch * (0.94 + Math.random() * 0.12), start);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(0.085, start + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + 0.12);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.13);
+  });
+
+  // Joyful golden chime on combos >= 2
+  if (comboMult >= 2) {
+    [587.33, 880, 1174.66].forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const start = now + 0.03 + idx * 0.04;
+      osc.frequency.setValueAtTime(f * Math.min(1.25, 1 + (comboMult - 2) * 0.08), start);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(0.09, start + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.3);
+    });
+  }
+}
+
+export function playBronzeClang(): void {
+  const ctx = ensureCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  // Heavy resonant metallic bell/gong partials
+  [
+    { freq: 310, gain: 0.15, dur: 0.65 },
+    { freq: 642, gain: 0.11, dur: 0.52 },
+    { freq: 928, gain: 0.07, dur: 0.38 },
+    { freq: 1418, gain: 0.045, dur: 0.24 },
+  ].forEach(({ freq, gain: peak, dur }) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.985, now + dur);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(peak, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  });
 }
 

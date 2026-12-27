@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 
-export type SurfaceKind = 'sandstone' | 'wood' | 'fabric' | 'terracotta' | 'stone';
+export type SurfaceKind = 'sandstone' | 'wood' | 'fabric' | 'terracotta' | 'stone' | 'rope';
 
 export interface SurfaceTexturePair {
   bumpMap: THREE.CanvasTexture;
@@ -256,6 +256,57 @@ function generateStone(): SurfaceTexturePair {
   };
 }
 
+function generateRope(): SurfaceTexturePair {
+  const size = 128;
+  const bC = document.createElement('canvas');
+  const rC = document.createElement('canvas');
+  bC.width = rC.width = size;
+  bC.height = rC.height = size;
+  const b = bC.getContext('2d')!;
+  const r = rC.getContext('2d')!;
+  const rand = makeSeededRand(3371);
+
+  b.fillStyle = '#5e5e5e';
+  b.fillRect(0, 0, size, size);
+  r.fillStyle = '#dfdfdf'; // naturally fibrous matte hemp
+  r.fillRect(0, 0, size, size);
+
+  // Diagonal braided strands wrapping seamlessly
+  for (let i = -size; i < size * 2; i += 14) {
+    const grad = b.createLinearGradient(i, 0, i + 12, 12);
+    grad.addColorStop(0, '#363636');
+    grad.addColorStop(0.5, '#d6d6d6');
+    grad.addColorStop(1, '#383838');
+    b.strokeStyle = grad;
+    b.lineWidth = 8;
+    b.beginPath();
+    b.moveTo(i, 0);
+    b.lineTo(i + size, size);
+    b.stroke();
+
+    r.strokeStyle = 'rgba(205,205,205,0.45)';
+    r.lineWidth = 6;
+    r.beginPath();
+    r.moveTo(i + 2, 0);
+    r.lineTo(i + size + 2, size);
+    r.stroke();
+  }
+
+  // Fine hemp fiber grain
+  for (let k = 0; k < 600; k++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const v = Math.floor(80 + rand() * 120);
+    b.fillStyle = `rgba(${v},${v},${v},0.3)`;
+    b.fillRect(x, y, 2, 2);
+  }
+
+  return {
+    bumpMap: finalizeTexture(bC, 1, 6),
+    roughnessMap: finalizeTexture(rC, 1, 6),
+  };
+}
+
 /** Returns a shared cached procedural bump/roughness map pair for the given surface. */
 export function getSurfaceTextures(kind: SurfaceKind): SurfaceTexturePair {
   const existing = cache.get(kind);
@@ -274,6 +325,9 @@ export function getSurfaceTextures(kind: SurfaceKind): SurfaceTexturePair {
       break;
     case 'terracotta':
       pair = generateTerracotta();
+      break;
+    case 'rope':
+      pair = generateRope();
       break;
     case 'stone':
     default:
