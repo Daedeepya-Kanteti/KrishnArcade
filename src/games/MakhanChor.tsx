@@ -795,6 +795,8 @@ export function MakhanChor({
     },
     [advanceTurn]
   );
+  const tryMoveRef = useRef(tryMove);
+  tryMoveRef.current = tryMove;
 
   const stepQueuedPath = useCallback(() => {
     if (phaseRef.current !== 'PLAYING') {
@@ -1307,15 +1309,24 @@ export function MakhanChor({
       syncGuards,
     };
 
-    // Raycasting for click/tap directly on 3D tiles
+    // Swipe anywhere on courtyard OR quick-tap directly on 3D tiles (early-fire pointermove + touch fallback)
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+    const MIN_SWIPE = 26;
+    const MAX_TAP_DIST = 16;
+    let gestureActive = false;
+    let gestureHandled = false;
+    let startX = 0;
+    let startY = 0;
 
-    const onPointerDown = (e: PointerEvent) => {
-      if (phaseRef.current !== 'PLAYING' || levelSelectOpenRef.current) return;
+    const swipeDir = (dx: number, dy: number): Direction =>
+      Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'E' : 'W') : dy > 0 ? 'S' : 'N';
+
+    const raycastTileTap = (clientX: number, clientY: number) => {
       const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      if (rect.width === 0 || rect.height === 0) return;
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(tileClickables, false);
       if (hits.length === 0) return;
@@ -1336,7 +1347,73 @@ export function MakhanChor({
       stepQueuedPath();
     };
 
-    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    const beginGesture = (x: number, y: number) => {
+      if (phaseRef.current !== 'PLAYING' || levelSelectOpenRef.current) return;
+      gestureActive = true;
+      gestureHandled = false;
+      startX = x;
+      startY = y;
+    };
+    const moveGesture = (x: number, y: number) => {
+      if (!gestureActive || gestureHandled || phaseRef.current !== 'PLAYING') return;
+      const dx = x - startX;
+      const dy = y - startY;
+      if (Math.abs(dx) < MIN_SWIPE && Math.abs(dy) < MIN_SWIPE) return;
+      gestureHandled = true;
+      clearAutoTimers();
+      tryMoveRef.current(swipeDir(dx, dy));
+    };
+    const endGesture = (x: number, y: number) => {
+      if (!gestureActive) return;
+      const wasHandled = gestureHandled;
+      const dx = x - startX;
+      const dy = y - startY;
+      gestureActive = false;
+      gestureHandled = false;
+      if (phaseRef.current !== 'PLAYING' || wasHandled) return;
+      if (Math.abs(dx) >= MIN_SWIPE || Math.abs(dy) >= MIN_SWIPE) {
+        clearAutoTimers();
+        tryMoveRef.current(swipeDir(dx, dy));
+      } else if (Math.hypot(dx, dy) < MAX_TAP_DIST) {
+        raycastTileTap(x, y);
+      }
+    };
+    const cancelGesture = () => {
+      gestureActive = false;
+      gestureHandled = false;
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if ((e.target as Element | null)?.closest?.('button')) return;
+      if (!gestureActive) beginGesture(e.clientX, e.clientY);
+    };
+    const onPointerMove = (e: PointerEvent) => moveGesture(e.clientX, e.clientY);
+    const onPointerUp = (e: PointerEvent) => endGesture(e.clientX, e.clientY);
+    const onTouchStart = (e: TouchEvent) => {
+      if ((e.target as Element | null)?.closest?.('button')) return;
+      const t = e.touches[0];
+      if (t && !gestureActive) beginGesture(t.clientX, t.clientY);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (!gestureActive) return;
+      e.preventDefault();
+      const t = e.touches[0];
+      if (t) moveGesture(t.clientX, t.clientY);
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      const t = e.changedTouches[0];
+      if (t) endGesture(t.clientX, t.clientY);
+      else cancelGesture();
+    };
+
+    container.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', cancelGesture);
+    container.addEventListener('touchstart', onTouchStart, { passive: true });
+    container.addEventListener('touchmove', onTouchMove, { passive: false });
+    container.addEventListener('touchend', onTouchEnd, { passive: true });
+    container.addEventListener('touchcancel', cancelGesture, { passive: true });
     const onResize = () => updateCameraFit();
     window.addEventListener('resize', onResize);
 
@@ -1502,7 +1579,14 @@ export function MakhanChor({
     return () => {
       studio.cancelFrame(frameId);
       clearAutoTimers();
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      container.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', cancelGesture);
+      container.removeEventListener('touchstart', onTouchStart);
+      container.removeEventListener('touchmove', onTouchMove);
+      container.removeEventListener('touchend', onTouchEnd);
+      container.removeEventListener('touchcancel', cancelGesture);
       window.removeEventListener('resize', onResize);
       particles.forEach((p) => {
         scene.remove(p.mesh);
@@ -1604,7 +1688,7 @@ export function MakhanChor({
         <GameHeader
           compact
           title="Makhan Chor 3D"
-          hint={`${currentLevel.title} · Arrows/WASD or click tiles · F distracts`}
+          hint={`${currentLevel.title} · Swipe, tap tiles, or WASD · F distracts`}
           statLabel="Moves"
           statValue={`${movesLeft}/${currentLevel.maxMoves}`}
           secondaryLabel="Level"
@@ -1632,7 +1716,7 @@ export function MakhanChor({
       </div>
 
       {/* Dedicated Unobstructed 3D Courtyard Viewport (zero header overlap) */}
-      <div className="relative flex-1 min-h-0">
+      <div className="relative flex-1 min-h-0 touch-none select-none">
         <div ref={mountRef} className="absolute inset-0 z-0" />
 
         {/* Floating Feedback Callout */}
@@ -1678,57 +1762,97 @@ export function MakhanChor({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => {
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
                 clearAutoTimers();
                 tryMove('W');
               }}
+              onClick={(e) => {
+                if (e.detail === 0) {
+                  clearAutoTimers();
+                  tryMove('W');
+                }
+              }}
               aria-label="Move left"
-              className="arcade-btn arcade-btn-ghost flex h-10 w-10 items-center justify-center rounded-lg"
+              className="arcade-btn arcade-btn-ghost flex h-11 w-11 items-center justify-center rounded-lg"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
-              onClick={() => {
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
                 clearAutoTimers();
                 tryMove('N');
               }}
+              onClick={(e) => {
+                if (e.detail === 0) {
+                  clearAutoTimers();
+                  tryMove('N');
+                }
+              }}
               aria-label="Move up"
-              className="arcade-btn arcade-btn-ghost flex h-10 w-10 items-center justify-center rounded-lg"
+              className="arcade-btn arcade-btn-ghost flex h-11 w-11 items-center justify-center rounded-lg"
             >
               <ArrowUp className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
-              onClick={() => {
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
                 clearAutoTimers();
                 tryMove('S');
               }}
+              onClick={(e) => {
+                if (e.detail === 0) {
+                  clearAutoTimers();
+                  tryMove('S');
+                }
+              }}
               aria-label="Move down"
-              className="arcade-btn arcade-btn-ghost flex h-10 w-10 items-center justify-center rounded-lg"
+              className="arcade-btn arcade-btn-ghost flex h-11 w-11 items-center justify-center rounded-lg"
             >
               <ArrowDown className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
-              onClick={() => {
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
                 clearAutoTimers();
                 tryMove('E');
               }}
+              onClick={(e) => {
+                if (e.detail === 0) {
+                  clearAutoTimers();
+                  tryMove('E');
+                }
+              }}
               aria-label="Move right"
-              className="arcade-btn arcade-btn-ghost flex h-10 w-10 items-center justify-center rounded-lg"
+              className="arcade-btn arcade-btn-ghost flex h-11 w-11 items-center justify-center rounded-lg"
             >
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
-              onClick={() => {
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
                 clearAutoTimers();
                 advanceTurn(krishnaCoordRef.current, null, true);
               }}
+              onClick={(e) => {
+                if (e.detail === 0) {
+                  clearAutoTimers();
+                  advanceTurn(krishnaCoordRef.current, null, true);
+                }
+              }}
               title="Wait 1 turn (Space)"
               aria-label="Wait one turn"
-              className="arcade-btn arcade-btn-ghost flex h-10 w-10 items-center justify-center rounded-lg text-amber-200"
+              className="arcade-btn arcade-btn-ghost flex h-11 w-11 items-center justify-center rounded-lg text-amber-200"
             >
               <Clock className="h-4 w-4" aria-hidden="true" />
             </button>

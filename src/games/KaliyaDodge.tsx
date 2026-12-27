@@ -658,14 +658,21 @@ export function KaliyaDodge({
     gameApiRef.current = { loadLevel, hopDirection };
     loadLevel(levelIdxRef.current, false, true);
 
-    // Click / tap raycasting for adjacent lotus pads
+    // Swipe anywhere OR quick-tap adjacent lotus pads (early-fire pointermove + touch fallback)
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    const onPointerDown = (e: PointerEvent) => {
-      if (levelSelectOpenRef.current || phaseRef.current !== 'PLAYING') return;
+    const MIN_SWIPE = 24;
+    const MAX_TAP_DIST = 16;
+    let gestureActive = false;
+    let gestureHandled = false;
+    let startX = 0;
+    let startY = 0;
+
+    const raycastTap = (clientX: number, clientY: number) => {
       const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      if (rect.width === 0 || rect.height === 0) return;
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(hitMeshes, false);
       if (hits.length > 0) {
@@ -673,7 +680,72 @@ export function KaliyaDodge({
         if (Number.isFinite(idx)) hopToPad(idx);
       }
     };
-    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+
+    const beginGesture = (x: number, y: number) => {
+      if (levelSelectOpenRef.current || phaseRef.current !== 'PLAYING') return;
+      gestureActive = true;
+      gestureHandled = false;
+      startX = x;
+      startY = y;
+    };
+    const moveGesture = (x: number, y: number) => {
+      if (!gestureActive || gestureHandled || phaseRef.current !== 'PLAYING') return;
+      const dx = x - startX;
+      const dy = y - startY;
+      if (Math.abs(dx) < MIN_SWIPE && Math.abs(dy) < MIN_SWIPE) return;
+      gestureHandled = true;
+      hopDirection(dx, dy);
+    };
+    const endGesture = (x: number, y: number) => {
+      if (!gestureActive) return;
+      const wasHandled = gestureHandled;
+      const dx = x - startX;
+      const dy = y - startY;
+      gestureActive = false;
+      gestureHandled = false;
+      if (phaseRef.current !== 'PLAYING' || wasHandled) return;
+      if (Math.abs(dx) >= MIN_SWIPE || Math.abs(dy) >= MIN_SWIPE) {
+        hopDirection(dx, dy);
+      } else if (Math.hypot(dx, dy) < MAX_TAP_DIST) {
+        raycastTap(x, y);
+      }
+    };
+    const cancelGesture = () => {
+      gestureActive = false;
+      gestureHandled = false;
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if ((e.target as Element | null)?.closest?.('button')) return;
+      if (!gestureActive) beginGesture(e.clientX, e.clientY);
+    };
+    const onPointerMove = (e: PointerEvent) => moveGesture(e.clientX, e.clientY);
+    const onPointerUp = (e: PointerEvent) => endGesture(e.clientX, e.clientY);
+    const onTouchStart = (e: TouchEvent) => {
+      if ((e.target as Element | null)?.closest?.('button')) return;
+      const t = e.touches[0];
+      if (t && !gestureActive) beginGesture(t.clientX, t.clientY);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (!gestureActive) return;
+      e.preventDefault();
+      const t = e.touches[0];
+      if (t) moveGesture(t.clientX, t.clientY);
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      const t = e.changedTouches[0];
+      if (t) endGesture(t.clientX, t.clientY);
+      else cancelGesture();
+    };
+
+    container.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', cancelGesture);
+    container.addEventListener('touchstart', onTouchStart, { passive: true });
+    container.addEventListener('touchmove', onTouchMove, { passive: false });
+    container.addEventListener('touchend', onTouchEnd, { passive: true });
+    container.addEventListener('touchcancel', cancelGesture, { passive: true });
 
     const onResize = () => updateFit();
     window.addEventListener('resize', onResize);
@@ -928,7 +1000,14 @@ export function KaliyaDodge({
     return () => {
       studio.cancelFrame(frameId);
       if (calloutTimerRef.current !== null) window.clearTimeout(calloutTimerRef.current);
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      container.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', cancelGesture);
+      container.removeEventListener('touchstart', onTouchStart);
+      container.removeEventListener('touchmove', onTouchMove);
+      container.removeEventListener('touchend', onTouchEnd);
+      container.removeEventListener('touchcancel', cancelGesture);
       window.removeEventListener('resize', onResize);
       rippleGeo.dispose();
       particleGeo.dispose();
@@ -981,7 +1060,7 @@ export function KaliyaDodge({
         <GameHeader
           compact
           title="Kaliya Dodge 3D"
-          hint={`${currentLevel.title} · Arrows/WASD or tap adjacent lotus pads`}
+          hint={`${currentLevel.title} · Tap pad, swipe, or WASD/Arrows`}
           statLabel="Survive"
           statValue={`${timeLeft.toFixed(1)}s`}
           secondaryLabel="Level"
@@ -998,7 +1077,7 @@ export function KaliyaDodge({
       </div>
 
       {/* Unobstructed 3D Yamuna River Arena */}
-      <div className="relative flex-1 min-h-0">
+      <div className="relative flex-1 min-h-0 touch-none select-none">
         <div ref={mountRef} className="absolute inset-0 z-0" />
 
         {/* Brief red flash on serpent strike */}
@@ -1047,7 +1126,7 @@ export function KaliyaDodge({
               </button>
             ) : (
               <span className="text-xs font-medium text-teal-200/90 tabular-nums">
-                {phase === 'PLAYING' ? 'Tap or use WASD / Arrows to hop' : currentLevel.title}
+                {phase === 'PLAYING' ? 'Tap pad, swipe, or WASD / Arrows' : currentLevel.title}
               </span>
             )}
 

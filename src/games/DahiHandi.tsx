@@ -934,7 +934,7 @@ export function DahiHandi({
       </div>
 
       {/* Dedicated Unobstructed 3D Pyramid Viewport */}
-      <div className="relative flex-1 min-h-0">
+      <div className="relative flex-1 min-h-0 touch-none select-none">
         <div ref={mountRef} className="absolute inset-0 z-0" />
 
         {/* Floating Feedback Callout */}
@@ -970,10 +970,17 @@ export function DahiHandi({
             {phase === 'PLAYING' && (
               <button
                 type="button"
-                onClick={handleLock}
-                className="arcade-btn arcade-btn-gold rounded-lg px-6 py-2 text-sm font-semibold min-h-[42px]"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleLock();
+                }}
+                onClick={(e) => {
+                  if (e.detail === 0) handleLock();
+                }}
+                className="arcade-btn arcade-btn-gold rounded-lg px-6 py-2 text-sm font-semibold min-h-[44px]"
               >
-                Lock Tier (Space)
+                Tap / Lock Tier
               </button>
             )}
             <span className="text-xs text-cream-muted tabular-nums">

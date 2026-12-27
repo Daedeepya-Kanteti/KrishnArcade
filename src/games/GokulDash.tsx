@@ -771,35 +771,75 @@ export function GokulDash({
     const onResize = () => updateFit();
     window.addEventListener('resize', onResize);
 
-    // Swipe controls for mobile / touch / pointer drag
+    // Responsive swipe controls (early-fire on pointermove + touch fallback for mobile)
     let swipeStartX = 0;
     let swipeStartY = 0;
     let swipeActive = false;
+    let swipeHandled = false;
+    const MIN_SWIPE = 22;
 
-    const onPointerDown = (e: PointerEvent) => {
+    const beginSwipe = (x: number, y: number) => {
       if (levelSelectOpenRef.current || phaseRef.current !== 'PLAYING') return;
       swipeActive = true;
-      swipeStartX = e.clientX;
-      swipeStartY = e.clientY;
+      swipeHandled = false;
+      swipeStartX = x;
+      swipeStartY = y;
     };
-    const onPointerUp = (e: PointerEvent) => {
-      if (!swipeActive || phaseRef.current !== 'PLAYING') {
-        swipeActive = false;
-        return;
-      }
-      swipeActive = false;
-      const dx = e.clientX - swipeStartX;
-      const dy = e.clientY - swipeStartY;
-      const minSwipe = 26;
-      if (Math.abs(dx) < minSwipe && Math.abs(dy) < minSwipe) return;
+    const moveSwipe = (x: number, y: number) => {
+      if (!swipeActive || swipeHandled || phaseRef.current !== 'PLAYING') return;
+      const dx = x - swipeStartX;
+      const dy = y - swipeStartY;
+      if (Math.abs(dx) < MIN_SWIPE && Math.abs(dy) < MIN_SWIPE) return;
+      swipeHandled = true;
       if (Math.abs(dx) > Math.abs(dy)) {
         shiftLane(dx > 0 ? 1 : -1);
-      } else if (dy < -minSwipe) {
+      } else if (dy < -MIN_SWIPE) {
         jump();
       }
     };
-    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    const endSwipe = (x: number, y: number) => {
+      if (swipeActive && !swipeHandled && phaseRef.current === 'PLAYING') {
+        moveSwipe(x, y);
+      }
+      swipeActive = false;
+      swipeHandled = false;
+    };
+    const cancelSwipe = () => {
+      swipeActive = false;
+      swipeHandled = false;
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if ((e.target as Element | null)?.closest?.('button')) return;
+      beginSwipe(e.clientX, e.clientY);
+    };
+    const onPointerMove = (e: PointerEvent) => moveSwipe(e.clientX, e.clientY);
+    const onPointerUp = (e: PointerEvent) => endSwipe(e.clientX, e.clientY);
+    const onTouchStart = (e: TouchEvent) => {
+      if ((e.target as Element | null)?.closest?.('button')) return;
+      const t = e.touches[0];
+      if (t) beginSwipe(t.clientX, t.clientY);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (!swipeActive) return;
+      e.preventDefault();
+      const t = e.touches[0];
+      if (t) moveSwipe(t.clientX, t.clientY);
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      const t = e.changedTouches[0];
+      if (t) endSwipe(t.clientX, t.clientY);
+      else cancelSwipe();
+    };
+
+    container.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', cancelSwipe);
+    container.addEventListener('touchstart', onTouchStart, { passive: true });
+    container.addEventListener('touchmove', onTouchMove, { passive: false });
+    container.addEventListener('touchend', onTouchEnd, { passive: true });
+    container.addEventListener('touchcancel', cancelSwipe, { passive: true });
 
     if (!isSoftwareGl) renderer.compile(scene, camera);
 
@@ -1094,8 +1134,14 @@ export function GokulDash({
       studio.cancelFrame(frameId);
       if (calloutTimerRef.current !== null) window.clearTimeout(calloutTimerRef.current);
       window.removeEventListener('resize', onResize);
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      container.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', cancelSwipe);
+      container.removeEventListener('touchstart', onTouchStart);
+      container.removeEventListener('touchmove', onTouchMove);
+      container.removeEventListener('touchend', onTouchEnd);
+      container.removeEventListener('touchcancel', cancelSwipe);
       clearDynamicEntities();
       sceneryItems.forEach((it) => {
         sceneryGroup.remove(it.group);
@@ -1148,7 +1194,7 @@ export function GokulDash({
         <GameHeader
           compact
           title="Gokul Dash 3D"
-          hint={`${currentLevel.title} · A/D or arrows to dodge · W/Space to jump`}
+          hint={`${currentLevel.title} · Swipe or A/D to dodge · Swipe up/Space to jump`}
           statLabel="Pots"
           statValue={`${potsCollected}/${currentLevel.targetPots}`}
           secondaryLabel="Level"
@@ -1164,7 +1210,7 @@ export function GokulDash({
       </div>
 
       {/* Unobstructed 3D Runner Viewport */}
-      <div className="relative flex-1 min-h-0">
+      <div className="relative flex-1 min-h-0 touch-none select-none">
         <div ref={mountRef} className="absolute inset-0 z-0" />
 
         {/* Subtle Level Progress Line */}
@@ -1228,31 +1274,52 @@ export function GokulDash({
                 <span>Run Level {currentLevel.level}</span>
               </button>
             ) : (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => handleShiftLane(-1)}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleShiftLane(-1);
+                  }}
+                  onClick={(e) => {
+                    if (e.detail === 0) handleShiftLane(-1);
+                  }}
                   aria-label="Move left"
-                  className="arcade-btn arcade-btn-ghost flex h-10 w-10 items-center justify-center rounded-lg text-amber-200"
+                  className="arcade-btn arcade-btn-ghost flex h-12 w-12 items-center justify-center rounded-xl text-amber-200"
                 >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <ArrowLeft className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
-                  onClick={handleJump}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleJump();
+                  }}
+                  onClick={(e) => {
+                    if (e.detail === 0) handleJump();
+                  }}
                   aria-label="Jump"
-                  className="arcade-btn arcade-btn-teal inline-flex h-10 items-center justify-center gap-1 rounded-lg px-3.5 text-xs font-semibold"
+                  className="arcade-btn arcade-btn-teal inline-flex h-12 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold"
                 >
-                  <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                  <ArrowUp className="h-5 w-5" aria-hidden="true" />
                   <span>Jump</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleShiftLane(1)}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleShiftLane(1);
+                  }}
+                  onClick={(e) => {
+                    if (e.detail === 0) handleShiftLane(1);
+                  }}
                   aria-label="Move right"
-                  className="arcade-btn arcade-btn-ghost flex h-10 w-10 items-center justify-center rounded-lg text-amber-200"
+                  className="arcade-btn arcade-btn-ghost flex h-12 w-12 items-center justify-center rounded-xl text-amber-200"
                 >
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>
             )}

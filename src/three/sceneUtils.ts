@@ -58,6 +58,9 @@ export function createCourtyardRenderer(
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
   renderer.domElement.style.display = 'block';
+  renderer.domElement.style.touchAction = 'none';
+  renderer.domElement.style.userSelect = 'none';
+  renderer.domElement.style.webkitUserSelect = 'none';
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
