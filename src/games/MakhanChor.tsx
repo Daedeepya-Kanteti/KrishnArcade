@@ -143,214 +143,214 @@ const LEVELS: LevelDef[] = [
     start: { x: 0, y: 5 },
     pot: { x: 5, y: 0 },
     obstacles: [
-      { x: 1, y: 3, kind: 'pillar' },
-      { x: 2, y: 3, kind: 'pots' },
-      { x: 4, y: 2, kind: 'pots' },
+      { x: 2, y: 5, kind: 'pots' },
+      { x: 5, y: 3, kind: 'pillar' },
+      { x: 0, y: 2, kind: 'pots' },
+      { x: 2, y: 2, kind: 'pillar' },
+      { x: 3, y: 3, kind: 'pots' },
     ],
     feathers: 2,
     par: 10,
     maxMoves: 16,
     guards: [
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 1, cycle: ['S', 'S', 'S', 'S'], cone: false },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 1, cycle: ['E', 'S', 'E', 'S'], cone: false },
     ],
   },
   {
     level: 2,
     title: 'Garden Edge',
-    start: { x: 0, y: 5 },
-    pot: { x: 5, y: 0 },
+    start: { x: 5, y: 5 },
+    pot: { x: 0, y: 0 },
     obstacles: [
-      { x: 1, y: 3, kind: 'pillar' },
-      { x: 2, y: 3, kind: 'pots' },
-      { x: 4, y: 2, kind: 'pots' },
-      { x: 4, y: 3, kind: 'pillar' },
+      { x: 3, y: 5, kind: 'pillar' },
+      { x: 5, y: 2, kind: 'pots' },
+      { x: 0, y: 3, kind: 'pots' },
+      { x: 2, y: 0, kind: 'pillar' },
+      { x: 2, y: 3, kind: 'pillar' },
     ],
     feathers: 2,
-    par: 10,
-    maxMoves: 15,
+    par: 12,
+    maxMoves: 17,
     guards: [
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 1, cycle: ['W', 'S', 'E', 'S'], cone: false },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 1, cycle: ['W', 'S', 'N', 'W'], cone: false },
+      { id: 'g2', role: 'gopi', name: 'Gopi', x: 1, y: 4, cycle: ['S', 'E', 'E', 'S'], cone: false },
     ],
   },
   {
     level: 3,
     title: "Yashoda's Watch",
-    start: { x: 0, y: 5 },
-    pot: { x: 5, y: 0 },
+    start: { x: 2, y: 5 },
+    pot: { x: 3, y: 0 },
     obstacles: [
-      { x: 2, y: 4, kind: 'pillar' },
-      { x: 2, y: 2, kind: 'pots' },
-      { x: 3, y: 2, kind: 'pillar' },
-      { x: 4, y: 1, kind: 'pots' },
+      { x: 2, y: 3, kind: 'pillar' },
+      { x: 0, y: 3, kind: 'pots' },
+      { x: 5, y: 2, kind: 'pillar' },
+      { x: 4, y: 4, kind: 'pots' },
+      { x: 3, y: 1, kind: 'pots' },
     ],
     feathers: 2,
-    par: 12,
-    maxMoves: 15,
+    par: 9,
+    maxMoves: 14,
     guards: [
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 1, y: 1, cycle: ['S', 'E', 'S', 'W'], cone: false },
-      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 4, y: 4, cycle: ['W', 'N', 'N', 'W'], cone: true },
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 4, y: 2, cycle: ['E', 'S', 'N', 'E'], cone: true },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 1, y: 2, cycle: ['W', 'N', 'W', 'S'], cone: false },
     ],
   },
   {
     level: 4,
     title: 'Courtyard Arch',
-    start: { x: 0, y: 5 },
-    pot: { x: 5, y: 0 },
+    start: { x: 0, y: 0 },
+    pot: { x: 5, y: 5 },
     obstacles: [
-      { x: 1, y: 4, kind: 'pots' },
-      { x: 3, y: 4, kind: 'pillar' },
+      { x: 2, y: 0, kind: 'pots' },
+      { x: 5, y: 2, kind: 'pillar' },
+      { x: 0, y: 3, kind: 'pillar' },
+      { x: 2, y: 5, kind: 'pots' },
       { x: 2, y: 2, kind: 'pillar' },
-      { x: 4, y: 2, kind: 'pots' },
-      { x: 1, y: 2, kind: 'pillar' },
+      { x: 3, y: 3, kind: 'pots' },
     ],
     feathers: 2,
     par: 11,
-    maxMoves: 14,
+    maxMoves: 16,
     guards: [
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 1, y: 1, cycle: ['E', 'S', 'W', 'S'], cone: false },
-      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 3, y: 1, cycle: ['S', 'E', 'N', 'W'], cone: true },
-      { id: 'g2', role: 'gopi', name: 'Gopi', x: 4, y: 3, cycle: ['N', 'W', 'S', 'W'], cone: false },
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 4, y: 1, cycle: ['E', 'S', 'W', 'N'], cone: true },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 1, y: 4, cycle: ['S', 'E', 'N', 'W'], cone: false },
+      { id: 'g2', role: 'gopi', name: 'Gopi', x: 3, y: 1, cycle: ['W', 'S', 'S', 'W'], cone: false },
     ],
   },
   {
     level: 5,
     title: 'Twin Lanterns',
-    start: { x: 0, y: 5 },
-    pot: { x: 5, y: 0 },
+    start: { x: 0, y: 2 },
+    pot: { x: 5, y: 3 },
     obstacles: [
-      { x: 0, y: 3, kind: 'pots' },
+      { x: 1, y: 2, kind: 'pillar' },
+      { x: 3, y: 0, kind: 'pillar' },
+      { x: 3, y: 5, kind: 'pots' },
+      { x: 4, y: 3, kind: 'pots' },
       { x: 2, y: 4, kind: 'pillar' },
-      { x: 3, y: 2, kind: 'pillar' },
-      { x: 4, y: 1, kind: 'pots' },
-      { x: 4, y: 4, kind: 'pillar' },
     ],
     feathers: 2,
-    par: 11,
-    maxMoves: 14,
+    par: 13,
+    maxMoves: 18,
     guards: [
-      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 2, cycle: ['W', 'S', 'E', 'N'], cone: true },
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 1, y: 1, cycle: ['E', 'S', 'E', 'N'], cone: true },
-      { id: 'g2', role: 'gopi', name: 'Gopi', x: 3, y: 4, cycle: ['N', 'W', 'S', 'W'], cone: false },
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 3, y: 2, cycle: ['N', 'E', 'S', 'W'], cone: true },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 1, y: 0, cycle: ['S', 'E', 'S', 'E'], cone: false },
+      { id: 'g2', role: 'gopi', name: 'Gopi', x: 4, y: 5, cycle: ['N', 'W', 'N', 'E'], cone: false },
     ],
   },
   {
     level: 6,
     title: 'Spice Pantry',
-    start: { x: 0, y: 5 },
-    pot: { x: 5, y: 0 },
+    start: { x: 5, y: 2 },
+    pot: { x: 0, y: 3 },
     obstacles: [
-      { x: 0, y: 2, kind: 'pots' },
-      { x: 1, y: 3, kind: 'pillar' },
-      { x: 2, y: 1, kind: 'pillar' },
-      { x: 3, y: 3, kind: 'pots' },
       { x: 4, y: 2, kind: 'pillar' },
-      { x: 4, y: 4, kind: 'pots' },
+      { x: 2, y: 0, kind: 'pots' },
+      { x: 2, y: 5, kind: 'pillar' },
+      { x: 1, y: 3, kind: 'pillar' },
+      { x: 3, y: 4, kind: 'pots' },
+      { x: 2, y: 1, kind: 'pots' },
     ],
     feathers: 2,
-    par: 14,
-    maxMoves: 17,
+    par: 9,
+    maxMoves: 14,
     guards: [
-      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 3, cycle: ['W', 'N', 'E', 'S'], cone: true },
-      { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 3, cycle: ['S', 'W', 'N', 'W'], cone: true },
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 1, y: 0, cycle: ['S', 'E', 'S', 'S'], cone: false },
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 3, cycle: ['E', 'S', 'W', 'N'], cone: true },
+      { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 0, cycle: ['S', 'W', 'S', 'E'], cone: true },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 0, y: 1, cycle: ['E', 'S', 'E', 'N'], cone: false },
     ],
   },
   {
     level: 7,
     title: 'Pillar Crossing',
-    start: { x: 0, y: 5 },
-    pot: { x: 5, y: 0 },
+    start: { x: 3, y: 0 },
+    pot: { x: 2, y: 5 },
     obstacles: [
-      { x: 1, y: 4, kind: 'pillar' },
-      { x: 1, y: 2, kind: 'pots' },
-      { x: 2, y: 2, kind: 'pillar' },
-      { x: 3, y: 4, kind: 'pillar' },
-      { x: 4, y: 2, kind: 'pots' },
-      { x: 4, y: 4, kind: 'pillar' },
-      { x: 2, y: 0, kind: 'pots' },
+      { x: 3, y: 1, kind: 'pillar' },
+      { x: 0, y: 2, kind: 'pillar' },
+      { x: 5, y: 3, kind: 'pots' },
+      { x: 2, y: 4, kind: 'pots' },
+      { x: 4, y: 3, kind: 'pillar' },
+      { x: 1, y: 3, kind: 'pots' },
     ],
     feathers: 2,
     par: 13,
-    maxMoves: 16,
+    maxMoves: 18,
     guards: [
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 2, y: 3, cycle: ['S', 'E', 'N', 'W'], cone: true },
-      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 3, y: 1, cycle: ['W', 'S', 'E', 'N'], cone: true },
-      { id: 'g2', role: 'gopi', name: 'Gopi', x: 4, y: 1, cycle: ['S', 'S', 'W', 'S'], cone: false },
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 1, y: 1, cycle: ['N', 'E', 'S', 'W'], cone: true },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 4, y: 1, cycle: ['E', 'S', 'W', 'N'], cone: false },
+      { id: 'g2', role: 'gopi', name: 'Gopi', x: 2, y: 2, cycle: ['W', 'N', 'E', 'S'], cone: true },
     ],
   },
   {
     level: 8,
     title: 'Midnight Cloister',
-    start: { x: 0, y: 5 },
-    pot: { x: 5, y: 0 },
+    start: { x: 5, y: 0 },
+    pot: { x: 0, y: 5 },
     obstacles: [
-      { x: 1, y: 4, kind: 'pillar' },
+      { x: 3, y: 0, kind: 'pillar' },
+      { x: 5, y: 3, kind: 'pots' },
+      { x: 0, y: 2, kind: 'pillar' },
+      { x: 3, y: 5, kind: 'pots' },
       { x: 2, y: 2, kind: 'pillar' },
-      { x: 3, y: 4, kind: 'pots' },
-      { x: 4, y: 2, kind: 'pillar' },
-      { x: 1, y: 1, kind: 'pots' },
-      { x: 3, y: 1, kind: 'pillar' },
       { x: 4, y: 4, kind: 'pots' },
     ],
     feathers: 2,
-    par: 11,
-    maxMoves: 14,
+    par: 12,
+    maxMoves: 17,
     guards: [
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 2, y: 4, cycle: ['N', 'E', 'N', 'W'], cone: true },
-      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 1, cycle: ['S', 'W', 'N', 'E'], cone: true },
-      { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 3, cycle: ['N', 'W', 'S', 'W'], cone: true },
-      { id: 'g2', role: 'gopi', name: 'Gopi', x: 0, y: 2, cycle: ['E', 'S', 'E', 'E'], cone: false },
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 1, cycle: ['N', 'E', 'W', 'N'], cone: true },
+      { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 3, y: 4, cycle: ['S', 'W', 'S', 'E'], cone: true },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 4, y: 2, cycle: ['E', 'N', 'E', 'S'], cone: false },
+      { id: 'g2', role: 'gopi', name: 'Gopi', x: 1, y: 3, cycle: ['W', 'S', 'W', 'N'], cone: false },
     ],
   },
   {
     level: 9,
     title: 'Royal Store',
-    start: { x: 0, y: 5 },
-    pot: { x: 5, y: 0 },
+    start: { x: 0, y: 4 },
+    pot: { x: 5, y: 1 },
     obstacles: [
-      { x: 1, y: 4, kind: 'pillar' },
-      { x: 2, y: 3, kind: 'pots' },
-      { x: 2, y: 1, kind: 'pillar' },
-      { x: 3, y: 4, kind: 'pillar' },
-      { x: 3, y: 2, kind: 'pots' },
-      { x: 4, y: 1, kind: 'pillar' },
-      { x: 0, y: 2, kind: 'pots' },
-      { x: 4, y: 4, kind: 'pillar' },
+      { x: 2, y: 5, kind: 'pillar' },
+      { x: 5, y: 3, kind: 'pots' },
+      { x: 0, y: 1, kind: 'pots' },
+      { x: 3, y: 0, kind: 'pillar' },
+      { x: 2, y: 3, kind: 'pillar' },
+      { x: 4, y: 4, kind: 'pots' },
     ],
     feathers: 3,
-    par: 11,
-    maxMoves: 13,
+    par: 9,
+    maxMoves: 14,
     guards: [
-      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 1, y: 2, cycle: ['N', 'E', 'S', 'E'], cone: true },
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 3, cycle: ['S', 'E', 'N', 'W'], cone: true },
-      { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 2, cycle: ['N', 'W', 'S', 'W'], cone: true },
-      { id: 'g2', role: 'gopi', name: 'Gopi', x: 2, y: 0, cycle: ['E', 'S', 'S', 'S'], cone: false },
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 1, cycle: ['N', 'W', 'N', 'W'], cone: true },
+      { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 2, cycle: ['S', 'E', 'S', 'E'], cone: true },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 4, cycle: ['S', 'E', 'S', 'W'], cone: false },
+      { id: 'g2', role: 'gopi', name: 'Gopi', x: 1, y: 0, cycle: ['N', 'E', 'W', 'N'], cone: false },
     ],
   },
   {
     level: 10,
     title: 'Grand Darbar Maze',
-    start: { x: 0, y: 5 },
-    pot: { x: 5, y: 0 },
+    start: { x: 4, y: 5 },
+    pot: { x: 1, y: 0 },
     obstacles: [
-      { x: 1, y: 4, kind: 'pillar' },
-      { x: 1, y: 2, kind: 'pillar' },
-      { x: 2, y: 4, kind: 'pots' },
-      { x: 2, y: 1, kind: 'pillar' },
-      { x: 3, y: 3, kind: 'pillar' },
-      { x: 3, y: 1, kind: 'pots' },
+      { x: 2, y: 5, kind: 'pillar' },
+      { x: 5, y: 3, kind: 'pots' },
+      { x: 0, y: 2, kind: 'pillar' },
+      { x: 3, y: 0, kind: 'pots' },
       { x: 4, y: 3, kind: 'pillar' },
-      { x: 4, y: 1, kind: 'pillar' },
-      { x: 0, y: 1, kind: 'pots' },
+      { x: 1, y: 2, kind: 'pots' },
+      { x: 3, y: 1, kind: 'pots' },
     ],
     feathers: 3,
-    par: 11,
-    maxMoves: 13,
+    par: 9,
+    maxMoves: 14,
     guards: [
-      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 2, y: 2, cycle: ['S', 'E', 'N', 'W'], cone: true },
-      { id: 'g1', role: 'gopi', name: 'Gopi', x: 3, y: 4, cycle: ['N', 'E', 'W', 'N'], cone: true },
-      { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 2, cycle: ['S', 'W', 'S', 'N'], cone: true },
-      { id: 'g2', role: 'gopi', name: 'Gopi', x: 1, y: 0, cycle: ['E', 'S', 'E', 'E'], cone: true },
+      { id: 'y1', role: 'yashoda', name: 'Yashoda', x: 1, y: 4, cycle: ['W', 'S', 'W', 'N'], cone: true },
+      { id: 'y2', role: 'yashoda', name: 'Yashoda', x: 4, y: 1, cycle: ['E', 'N', 'E', 'S'], cone: true },
+      { id: 'g1', role: 'gopi', name: 'Gopi', x: 2, y: 3, cycle: ['W', 'S', 'W', 'N'], cone: false },
+      { id: 'g2', role: 'gopi', name: 'Gopi', x: 0, y: 0, cycle: ['E', 'S', 'E', 'N'], cone: false },
     ],
   },
 ];
@@ -471,6 +471,87 @@ function pickAwayDirection(guard: GuardState, krishna: Coord): Direction {
     Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'E' : 'W') : dy >= 0 ? 'S' : 'N';
   return OPPOSITE_DIR[toward];
 }
+
+function pickTowardDirection(from: Coord, to: Coord): Direction {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? 'E' : 'W';
+  return dy >= 0 ? 'S' : 'N';
+}
+
+function checkLevelReachability(def: LevelDef): { reachable: boolean; minMoves: number; pureBorderOpen: boolean } {
+  const obstacleSet = new Set(def.obstacles.map((o) => coordKey(o.x, o.y)));
+  const guardSet = new Set(def.guards.map((g) => coordKey(g.x, g.y)));
+  const isBorderTile = (x: number, y: number) =>
+    x === 0 || x === GRID_SIZE - 1 || y === 0 || y === GRID_SIZE - 1;
+
+  // Check whether any outer-border-only path exists ignoring guards
+  const bq: Coord[] = [{ ...def.start }];
+  const bv = new Set<string>([coordKey(def.start.x, def.start.y)]);
+  let pureBorderOpen = false;
+  const dirs: Direction[] = ['N', 'E', 'S', 'W'];
+  while (bq.length > 0) {
+    const curr = bq.shift()!;
+    if (curr.x === def.pot.x && curr.y === def.pot.y) {
+      pureBorderOpen = true;
+      break;
+    }
+    for (const dir of dirs) {
+      const nx = curr.x + DIR_DELTA[dir].x;
+      const ny = curr.y + DIR_DELTA[dir].y;
+      const key = coordKey(nx, ny);
+      if (!inBounds(nx, ny) || !isBorderTile(nx, ny) || obstacleSet.has(key) || bv.has(key)) continue;
+      bv.add(key);
+      bq.push({ x: nx, y: ny });
+    }
+  }
+
+  // Time-expanded BFS checking zero-feather solvability within maxMoves
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const period = def.guards.reduce((acc, g) => (acc * g.cycle.length) / gcd(acc, g.cycle.length), 1);
+  const dangerByTurn: Set<string>[] = Array.from({ length: period }, (_, t) => {
+    const set = new Set<string>();
+    for (const g of def.guards) {
+      const state: GuardState = { ...g, cycleIndex: t % g.cycle.length, facing: g.cycle[t % g.cycle.length], distractedTurns: 0 };
+      for (const tile of getVisionTiles(state, obstacleSet)) {
+        set.add(coordKey(tile.x, tile.y));
+      }
+    }
+    return set;
+  });
+
+  if (dangerByTurn[0].has(coordKey(def.start.x, def.start.y))) {
+    return { reachable: false, minMoves: -1, pureBorderOpen };
+  }
+
+  const queue: Array<{ x: number; y: number; t: number }> = [{ x: def.start.x, y: def.start.y, t: 0 }];
+  const visited = new Set<string>([`${def.start.x},${def.start.y},0`]);
+  const actions: Array<Direction | 'WAIT'> = ['N', 'E', 'S', 'W', 'WAIT'];
+  while (queue.length > 0) {
+    const curr = queue.shift()!;
+    if (curr.t >= def.maxMoves) continue;
+    const nt = curr.t + 1;
+    const nm = nt % period;
+    for (const act of actions) {
+      const nx = act === 'WAIT' ? curr.x : curr.x + DIR_DELTA[act].x;
+      const ny = act === 'WAIT' ? curr.y : curr.y + DIR_DELTA[act].y;
+      const nk = coordKey(nx, ny);
+      if (!inBounds(nx, ny) || obstacleSet.has(nk) || guardSet.has(nk)) continue;
+      if (dangerByTurn[curr.t % period].has(nk)) continue;
+      if (nx === def.pot.x && ny === def.pot.y) {
+        return { reachable: true, minMoves: nt, pureBorderOpen };
+      }
+      if (dangerByTurn[nm].has(nk)) continue;
+      const sk = `${nx},${ny},${nm}`;
+      if (visited.has(sk)) continue;
+      visited.add(sk);
+      queue.push({ x: nx, y: ny, t: nt });
+    }
+  }
+  return { reachable: false, minMoves: -1, pureBorderOpen };
+}
+
+export { checkLevelReachability };
 
 function mapKeyToDir(key: string): Direction | null {
   const k = key.toLowerCase();
@@ -603,7 +684,7 @@ export function MakhanChor({
       levelIdxRef.current = idx;
       phaseRef.current = 'PLAYING';
       krishnaCoordRef.current = { ...target.start };
-      krishnaTargetYawRef.current = DIR_YAW.N;
+      krishnaTargetYawRef.current = DIR_YAW[pickTowardDirection(target.start, target.pot)];
       hopTimerRef.current = 0;
       recoilRef.current = null;
       shakeRef.current = 0;
@@ -1299,10 +1380,12 @@ export function MakhanChor({
         guardModels.set(g.id, { ...gm, lanternHalo: lHalo, targetYaw: DIR_YAW[g.facing] });
       });
 
-      // Place Krishna flush at start
+      // Place Krishna flush at start facing toward the Makhan pot
       const sw = gridToWorld(lvl.start.x, lvl.start.y);
+      const startYaw = DIR_YAW[pickTowardDirection(lvl.start, lvl.pot)];
       krishnaObj.position.set(sw.x, 0.02, sw.z);
-      krishnaObj.rotation.y = DIR_YAW.N;
+      krishnaObj.rotation.y = startYaw;
+      krishnaTargetYawRef.current = startYaw;
 
       syncGuards();
       syncVision();
