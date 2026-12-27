@@ -60,7 +60,7 @@ export function GameHeader({
   };
   if (compact) {
     return (
-      <header className="relative z-20 w-full bg-[#0d0722]/96 border-b border-amber-300/22 px-3 sm:px-5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.48)]">
+      <header className="safe-top-header safe-x relative z-20 w-full bg-[#0d0722]/96 border-b border-amber-300/22 px-3 sm:px-5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.48)]">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           {/* Left: Back + Title */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">

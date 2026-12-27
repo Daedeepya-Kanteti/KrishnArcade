@@ -51,9 +51,9 @@ export function LevelSelectModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#0b061c]/82 p-4"
+      className="safe-modal fixed inset-0 z-40 flex items-center justify-center bg-[#0b061c]/82"
     >
-      <div className="animate-pop-in w-full max-w-[660px] rounded-2xl border border-amber-300/35 bg-[#1a103b] p-5 sm:p-6 shadow-2xl">
+      <div className="safe-modal-panel animate-pop-in w-full max-w-[660px] rounded-2xl border border-amber-300/35 bg-[#1a103b] p-5 sm:p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-cream">

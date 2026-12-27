@@ -19,7 +19,7 @@ import { GameHeader } from '../components/GameHeader';
 import { LevelGridEntry, LevelSelectModal } from '../components/LevelSelectModal';
 import { ControlsCheatSheet } from '../components/ControlsCheatSheet';
 import { ShareScoreButton, StarRating } from '../components/StarRating';
-import { countGameStars } from '../utils/storage';
+import { countGameStars, isLowQuality } from '../utils/storage';
 import {
   createCourtyardRenderer,
   createFloatingFireflies,
@@ -311,14 +311,14 @@ export function GokulDash({
 
     let composer: EffectComposer | null = null;
     let bloomPass: UnrealBloomPass | null = null;
-    if (!isSoftwareGl) {
+    if (!isSoftwareGl && !isLowQuality()) {
       composer = new EffectComposer(renderer);
       composer.addPass(new RenderPass(scene, camera));
       bloomPass = new UnrealBloomPass(
         new THREE.Vector2(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight)),
-        0.4,
-        0.58,
-        0.84
+        0.32,
+        0.44,
+        0.82
       );
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
@@ -1321,7 +1321,7 @@ export function GokulDash({
         )}
 
         {/* Compact Bottom Control Dock */}
-        <div className="absolute inset-x-0 bottom-0 z-10 w-full px-3 pb-4 flex flex-col items-center gap-2 pointer-events-none">
+        <div className="safe-bottom-bar safe-x absolute inset-x-0 bottom-0 z-10 w-full px-3 flex flex-col items-center gap-2 pointer-events-none">
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 rounded-xl border border-amber-300/30 bg-[#1a103b]/92 px-4 py-2.5 shadow-2xl">
             <span className="text-xs text-cream-muted tabular-nums">
               Score: <strong className="text-amber-300">{score}</strong>
@@ -1401,9 +1401,9 @@ export function GokulDash({
 
       {/* Level Win / Finale / Game Over Modal */}
       {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR' || phase === 'GAME_OVER') && !resultDismissed && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0c061d]/75 p-4">
+        <div className="safe-modal fixed inset-0 z-30 flex items-center justify-center bg-[#0c061d]/75">
           <div
-            className={`relative animate-pop-in w-full max-w-[330px] rounded-2xl border p-6 text-center shadow-2xl ${
+            className={`safe-modal-panel relative animate-pop-in w-full max-w-[330px] rounded-2xl border p-6 text-center shadow-2xl ${
               phase === 'GAME_OVER'
                 ? 'border-red-400/45 bg-[#2a0f24]'
                 : phase === 'ALL_CLEAR'

@@ -71,9 +71,9 @@ export function PlayerNameModal({
       role="dialog"
       aria-modal="true"
       aria-label="Sign In or Switch Player"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#060718]/72"
+      className="safe-modal fixed inset-0 z-50 flex items-center justify-center bg-[#060718]/72"
     >
-      <div className="animate-pop-in relative w-full max-w-[440px] rounded-2xl border border-amber-300/40 bg-[linear-gradient(165deg,rgba(32,20,70,0.88)_0%,rgba(14,10,36,0.94)_100%)] p-6 sm:p-7 shadow-[0_28px_80px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,248,231,0.22)]">
+      <div className="safe-modal-panel animate-pop-in relative w-full max-w-[440px] rounded-2xl border border-amber-300/40 bg-[linear-gradient(165deg,rgba(32,20,70,0.88)_0%,rgba(14,10,36,0.94)_100%)] p-6 sm:p-7 shadow-[0_28px_80px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,248,231,0.22)]">
         {canCancel && onCancel && (
           <button
             type="button"

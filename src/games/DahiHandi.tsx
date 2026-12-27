@@ -5,13 +5,17 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Camera, CheckCircle2, Lightbulb, Play, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelSelectModal, LevelGridEntry } from '../components/LevelSelectModal';
 import { ControlsCheatSheet } from '../components/ControlsCheatSheet';
 import { ShareScoreButton, StarRating } from '../components/StarRating';
 import { sfxPyramidTopple } from '../utils/sfx';
-import { countGameStars } from '../utils/storage';
+import { countGameStars, isLowQuality } from '../utils/storage';
 import { createOrbitCameraRig, OrbitCameraRig } from '../three/cameraRig';
 import {
   buildDahiCourtyard,
@@ -287,6 +291,19 @@ export function DahiHandi({
     });
     camRigRef.current = camRig;
 
+    // Optional subtle bloom strictly on High quality & real GPU
+    let composer: EffectComposer | null = null;
+    let bloomPass: UnrealBloomPass | null = null;
+    if (!studio.isSoftwareGl && !isLowQuality()) {
+      const w0 = Math.max(1, container.clientWidth);
+      const h0 = Math.max(1, container.clientHeight);
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(w0, h0), 0.34, 0.45, 0.82);
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
+    }
+
     // Atmosphere & lighting
     const hemi = new THREE.HemisphereLight(0x6f86d6, 0x3b2416, 0.55);
     scene.add(hemi);
@@ -403,6 +420,7 @@ export function DahiHandi({
     let krishnaSpin = new THREE.Vector3();
     let potSmashed = false;
     let shakeMag = 0;
+    let hitstopTimer = 0;
     let failShown = false;
     let winShown = false;
     let lanternLights: THREE.PointLight[] = [];
@@ -586,7 +604,13 @@ export function DahiHandi({
       resetCamera: () => camRig.reset(),
     };
 
-    const onResize = () => studio.resize(container.clientWidth, container.clientHeight, camera);
+    const onResize = () => {
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      studio.resize(w, h, camera);
+      if (composer) composer.setSize(w, h);
+      if (bloomPass) bloomPass.setSize(w, h);
+    };
     window.addEventListener('resize', onResize);
 
     let time = 0;
@@ -597,6 +621,17 @@ export function DahiHandi({
       const now = performance.now();
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
+      if (hitstopTimer > 0) {
+        hitstopTimer = Math.max(0, hitstopTimer - dt);
+        if (shakeMag > 0.004) {
+          camera.position.x += (Math.random() - 0.5) * shakeMag;
+          camera.position.y += (Math.random() - 0.5) * shakeMag;
+        }
+        if (composer) composer.render();
+        else renderer.render(scene, camera);
+        frameId = studio.scheduleNext(tick);
+        return;
+      }
       time += dt;
 
       // Ambient sky, fireflies, lantern flicker
@@ -700,7 +735,8 @@ export function DahiHandi({
               spawnSplashBurst(potWorld, 36);
               playHandiSmash();
               playVictoryCelebration();
-              shakeMag = 0.24;
+              shakeMag = 0.34;
+              hitstopTimer = 0.042;
               triggerShake();
               flashCallout('HANDI SMASHED!', 'gold');
 
@@ -863,7 +899,8 @@ export function DahiHandi({
         camera.position.y += (Math.random() - 0.5) * shakeMag;
       }
 
-      renderer.render(scene, camera);
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
       frameId = studio.scheduleNext(tick);
     };
 
@@ -887,6 +924,8 @@ export function DahiHandi({
       disposeObject3D(handiAnchor);
       disposeObject3D(krishnaObj);
       glowTex.dispose();
+      if (composer) composer.dispose();
+      if (bloomPass) bloomPass.dispose();
       sceneApiRef.current = null;
       studio.dispose();
     };
@@ -1031,7 +1070,7 @@ export function DahiHandi({
 
         {/* Formation Selector Dock (only during SELECT phase) */}
         {phase === 'SELECT' && (
-          <div className="absolute inset-x-0 bottom-0 z-10 w-full px-3 pb-3 flex flex-col items-center gap-2 pointer-events-none">
+          <div className="safe-bottom-bar safe-x absolute inset-x-0 bottom-0 z-10 w-full px-3 flex flex-col items-center gap-2 pointer-events-none">
             <div className="pointer-events-auto w-full max-w-5xl rounded-2xl border border-amber-300/32 bg-[#140d2d]/92 p-2.5 sm:p-3 shadow-2xl">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
                 <div className="flex items-center gap-2 text-xs text-cream-muted">
@@ -1095,8 +1134,8 @@ export function DahiHandi({
 
         {/* Wrong Formation / Topple Retry Modal (with top-right X close button) */}
         {phase === 'WRONG_FAIL' && !modalDismissed && (
-          <div className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#070516]/60">
-            <div className="animate-pop-in relative w-full max-w-[400px] rounded-2xl border border-red-400/45 bg-[linear-gradient(165deg,rgba(48,18,36,0.96)_0%,rgba(20,10,28,0.97)_100%)] p-6 text-center shadow-2xl">
+          <div className="safe-modal fixed inset-0 z-30 flex items-center justify-center bg-[#070516]/60">
+            <div className="safe-modal-panel animate-pop-in relative w-full max-w-[400px] rounded-2xl border border-red-400/45 bg-[linear-gradient(165deg,rgba(48,18,36,0.96)_0%,rgba(20,10,28,0.97)_100%)] p-6 text-center shadow-2xl">
               <button
                 type="button"
                 onClick={() => {
@@ -1141,8 +1180,8 @@ export function DahiHandi({
 
         {/* Level Win / All Clear Modal (with top-right X close button) */}
         {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR') && !modalDismissed && (
-          <div className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#070516]/60">
-            <div className="animate-pop-in relative w-full max-w-[400px] rounded-2xl border border-amber-300/50 bg-[linear-gradient(165deg,rgba(38,24,72,0.96)_0%,rgba(16,12,38,0.97)_100%)] p-6 text-center shadow-2xl">
+          <div className="safe-modal fixed inset-0 z-30 flex items-center justify-center bg-[#070516]/60">
+            <div className="safe-modal-panel animate-pop-in relative w-full max-w-[400px] rounded-2xl border border-amber-300/50 bg-[linear-gradient(165deg,rgba(38,24,72,0.96)_0%,rgba(16,12,38,0.97)_100%)] p-6 text-center shadow-2xl">
               <button
                 type="button"
                 onClick={() => {

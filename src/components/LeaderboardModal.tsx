@@ -60,9 +60,9 @@ export function LeaderboardModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#09051a]/82 p-3 sm:p-4"
+      className="safe-modal fixed inset-0 z-50 flex items-center justify-center bg-[#09051a]/82"
     >
-      <div className="animate-pop-in w-full max-w-[660px] max-h-[88vh] flex flex-col rounded-2xl border border-amber-300/38 bg-[linear-gradient(170deg,#201447_0%,#110a28_100%)] p-4 sm:p-6 shadow-[0_28px_80px_rgba(0,0,0,0.65)]">
+      <div className="animate-pop-in w-full max-w-[660px] max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex flex-col rounded-2xl border border-amber-300/38 bg-[linear-gradient(170deg,#201447_0%,#110a28_100%)] p-4 sm:p-6 shadow-[0_28px_80px_rgba(0,0,0,0.65)]">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">

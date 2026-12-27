@@ -13,6 +13,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { FestiveBackdrop } from './components/FestiveBackdrop';
+import { VrindavanHubBackdrop } from './components/VrindavanHubBackdrop';
 import { BackgroundMusic } from './components/BackgroundMusic';
 import { NightSkyCanvas } from './components/NightSkyCanvas';
 import { PlayerNameModal } from './components/PlayerNameModal';
@@ -445,12 +446,20 @@ export default function App() {
         </div>
       ) : (
         <div className="courtyard-bg relative min-h-screen w-full text-cream">
-          <FestiveBackdrop />
+          {view === 'hub' ? (
+            <VrindavanHubBackdrop
+              key={`hub-3d-${quality}-${stats.equippedCosmetic}`}
+              quality={quality}
+              cosmetic={stats.equippedCosmetic}
+            />
+          ) : (
+            <FestiveBackdrop />
+          )}
 
       {view === 'hub' && (
         <div className="relative z-10 min-h-screen flex flex-col">
           {/* Top Bar */}
-          <header className="w-full max-w-6xl mx-auto px-4 sm:px-8 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3">
+          <header className="safe-top-header safe-x w-full max-w-6xl mx-auto px-4 sm:px-8 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3">
             <a
               href="#top"
               onClick={(e) => {
@@ -826,7 +835,7 @@ export default function App() {
           </main>
 
           {/* Quiet Footer */}
-          <footer className="w-full max-w-6xl mx-auto px-5 sm:px-8 pb-8 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-amber-300/12 text-xs text-cream-muted">
+          <footer className="safe-bottom-bar safe-x w-full max-w-6xl mx-auto px-5 sm:px-8 pb-8 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-amber-300/12 text-xs text-cream-muted">
             <span>KrishnArcade · Celebrated with sound, stealth, and joy</span>
             <div className="flex items-center gap-4">
               <button

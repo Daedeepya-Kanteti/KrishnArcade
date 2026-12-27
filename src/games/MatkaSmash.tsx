@@ -18,7 +18,7 @@ import { LevelGridEntry, LevelSelectModal } from '../components/LevelSelectModal
 import { ControlsCheatSheet } from '../components/ControlsCheatSheet';
 import { ShareScoreButton, StarRating } from '../components/StarRating';
 import { isSfxMuted, setSfxMuted, sfxSlingshotCreak } from '../utils/sfx';
-import { countGameStars } from '../utils/storage';
+import { countGameStars, isLowQuality } from '../utils/storage';
 import { createOrbitCameraRig, OrbitCameraRig } from '../three/cameraRig';
 import {
   buildMatkaCourtyard,
@@ -45,6 +45,10 @@ import {
   playVictoryCelebration,
 } from '../utils/sound';
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 interface MatkaSmashProps {
   playerName: string;
@@ -305,6 +309,19 @@ export function MatkaSmash({
       maxPhi: 1.5,
     });
     camRigRef.current = camRig;
+
+    // Optional subtle bloom strictly on High quality & real GPU
+    let composer: EffectComposer | null = null;
+    let bloomPass: UnrealBloomPass | null = null;
+    if (!isSoftwareGl && !isLowQuality()) {
+      const w0 = Math.max(1, container.clientWidth);
+      const h0 = Math.max(1, container.clientHeight);
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(w0, h0), 0.32, 0.42, 0.82);
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
+    }
 
     // Three-point festival moonlight + warm courtyard bounce lighting
     setupThreePointFestivalLights(scene, isSoftwareGl, 11);
@@ -587,9 +604,11 @@ export function MatkaSmash({
     // Resize observer keeps canvas sharp across desktop & mobile rotations
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const w = entry.contentRect.width;
-        const h = entry.contentRect.height;
+        const w = Math.max(1, entry.contentRect.width);
+        const h = Math.max(1, entry.contentRect.height);
         studio.resize(w, h, camera);
+        if (composer) composer.setSize(w, h);
+        if (bloomPass) bloomPass.setSize(w, h);
       }
     });
     ro.observe(container);
@@ -605,6 +624,7 @@ export function MatkaSmash({
     let rafId = 0;
     let lastTime = performance.now();
     let elapsed = 0;
+    let hitstopTimer = 0;
     let disposed = false;
 
     const finishLevel = (outcome: 'won' | 'lost') => {
@@ -641,6 +661,17 @@ export function MatkaSmash({
       const now = performance.now();
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
+      if (hitstopTimer > 0) {
+        hitstopTimer = Math.max(0, hitstopTimer - dt);
+        if (sim.shakeMag > 0.002) {
+          camera.position.x += (Math.random() - 0.5) * sim.shakeMag;
+          camera.position.y += (Math.random() - 0.5) * sim.shakeMag * 0.8;
+        }
+        if (composer) composer.render();
+        else renderer.render(scene, camera);
+        rafId = studio.scheduleNext(tick);
+        return;
+      }
       elapsed += dt;
 
       // Update beams (horizontal oscillation on levels 6–10)
@@ -749,6 +780,8 @@ export function MatkaSmash({
               playMatkaShatter(mult);
 
               if (mult >= 2) {
+                hitstopTimer = 0.038;
+                sim.shakeMag = Math.max(sim.shakeMag, 0.28);
                 pushCallout(`+${pts} COMBO x${mult}!`, 'combo');
               } else {
                 pushCallout(`+${pts} SMASH!`, 'gold');
@@ -868,7 +901,8 @@ export function MatkaSmash({
         sim.shakeMag = Math.max(0, sim.shakeMag - dt * 1.65);
       }
 
-      renderer.render(scene, camera);
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
       rafId = studio.scheduleNext(tick);
     };
 
@@ -900,6 +934,8 @@ export function MatkaSmash({
       bandGeo.dispose();
       bandMat.dispose();
       glowTex.dispose();
+      if (composer) composer.dispose();
+      if (bloomPass) bloomPass.dispose();
       studio.dispose();
     };
   }, [levelIdx, resetTick, computeLaunchVelocity, pushCallout]);
@@ -912,7 +948,7 @@ export function MatkaSmash({
   return (
     <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#120d26] text-cream select-none">
       {/* Slim consistent top HUD matching all KrishnArcade games */}
-      <header className="z-20 flex shrink-0 items-center justify-between gap-2 border-b border-amber-300/20 bg-[#150d2b]/92 px-3 py-2 sm:px-4">
+      <header className="safe-top-header safe-x z-20 flex shrink-0 items-center justify-between gap-2 border-b border-amber-300/20 bg-[#150d2b]/92 px-3 py-2 sm:px-4">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
@@ -1075,7 +1111,7 @@ export function MatkaSmash({
 
         {/* Subtle bottom aiming hint */}
         {phase === 'playing' && !aimingUi && (
-          <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-10 rounded-full border border-amber-300/25 bg-[#160e30]/82 px-3.5 py-1.5 text-[11px] sm:text-xs text-cream-muted whitespace-nowrap">
+          <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 z-10 rounded-full border border-amber-300/25 bg-[#160e30]/82 px-3.5 py-1.5 text-[11px] sm:text-xs text-cream-muted max-w-[calc(100vw-1.5rem)] truncate" style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
             {!hasThrownOnce
               ? 'Drag down & aim, then release to throw · Q/E or right-drag to orbit'
               : level.decoyCount > 0
@@ -1086,8 +1122,8 @@ export function MatkaSmash({
 
         {/* Win / Game Over Modal Overlay (with consistent top-right X close button) */}
         {(phase === 'won' || phase === 'lost') && !modalDismissed && (
-          <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#09051a]/75 p-4">
-            <div className="relative animate-pop-in w-full max-w-sm rounded-2xl border border-amber-300/40 bg-[#1a103b] p-6 text-center shadow-2xl">
+          <div className="safe-modal fixed inset-0 z-30 flex items-center justify-center bg-[#09051a]/75">
+            <div className="safe-modal-panel relative animate-pop-in w-full max-w-sm rounded-2xl border border-amber-300/40 bg-[#1a103b] p-6 text-center shadow-2xl">
               <button
                 type="button"
                 aria-label="Close popup"

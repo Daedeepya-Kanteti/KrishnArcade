@@ -22,7 +22,7 @@ import { LevelSelectModal } from '../components/LevelSelectModal';
 import { PeacockFeatherIcon, MakhanPotIcon } from '../components/FestiveArtwork';
 import { ControlsCheatSheet } from '../components/ControlsCheatSheet';
 import { ShareScoreButton, StarRating } from '../components/StarRating';
-import { countGameStars } from '../utils/storage';
+import { countGameStars, isLowQuality } from '../utils/storage';
 import {
   createCourtyardRenderer,
   createFloatingFireflies,
@@ -635,6 +635,7 @@ export function MakhanChor({
   const feathersRef = useRef(LEVELS[0].feathers);
   const runScoreRef = useRef(0);
   const shakeRef = useRef(0);
+  const hitstopTimerRef = useRef(0);
 
   const autoPathRef = useRef<Direction[]>([]);
   const pathTimerRef = useRef<number | null>(null);
@@ -705,6 +706,7 @@ export function MakhanChor({
       hopTimerRef.current = 0;
       recoilRef.current = null;
       shakeRef.current = 0;
+      hitstopTimerRef.current = 0;
       guardsRef.current = initGuards(target);
       movesRef.current = 0;
       feathersRef.current = target.feathers;
@@ -821,7 +823,8 @@ export function MakhanChor({
         setLastMovesBonus(movesBonus);
         setLastStars(earnedStars);
         setRunScore(nextTotal);
-        shakeRef.current = 0.28;
+        shakeRef.current = 0.34;
+        hitstopTimerRef.current = 0.042;
         showCallout(
           levelIdxRef.current === LEVELS.length - 1 ? `MASTER! +${earned}` : `+${earned} MAKHAN!`,
           'gold'
@@ -985,15 +988,15 @@ export function MakhanChor({
       maxRadius: 21,
     });
 
-    // Optional hardware-WebGL bloom pass for radiant lanterns, diyas, feather & butter pot
+    // Optional High-quality bloom pass for radiant lanterns, diyas, feather & butter pot
     let composer: EffectComposer | null = null;
     let bloomPass: UnrealBloomPass | null = null;
-    if (!isSoftwareGl) {
+    if (!isSoftwareGl && !isLowQuality()) {
       const w = Math.max(1, container.clientWidth);
       const h = Math.max(1, container.clientHeight);
       composer = new EffectComposer(renderer);
       composer.addPass(new RenderPass(scene, camera));
-      bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.52, 0.55, 0.78);
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.34, 0.45, 0.82);
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
     }
@@ -1557,6 +1560,18 @@ export function MakhanChor({
 
     const tick = () => {
       const dt = Math.min(0.05, clock.getDelta());
+      if (hitstopTimerRef.current > 0) {
+        hitstopTimerRef.current = Math.max(0, hitstopTimerRef.current - dt);
+        if (shakeRef.current > 0) {
+          const s = shakeRef.current * 0.42;
+          camera.position.x += (Math.random() - 0.5) * s;
+          camera.position.y += (Math.random() - 0.5) * s;
+        }
+        if (composer) composer.render();
+        else renderer.render(scene, camera);
+        frameId = studio.scheduleNext(tick);
+        return;
+      }
       const elapsed = clock.getElapsedTime();
 
       stars.update(elapsed);
@@ -1916,7 +1931,7 @@ export function MakhanChor({
         )}
 
         {/* Compact Bottom Control Dock overlaid strictly at bottom edge */}
-        <div className="absolute inset-x-0 bottom-0 z-10 w-full px-3 pb-3 sm:pb-4 flex flex-col items-center gap-1.5 pointer-events-none">
+        <div className="safe-bottom-bar safe-x absolute inset-x-0 bottom-0 z-10 w-full px-3 flex flex-col items-center gap-1.5 pointer-events-none">
         <p
           className={`text-xs font-medium rounded-md px-3 py-1 border ${
             lowMoves && phase === 'PLAYING'
@@ -2073,9 +2088,9 @@ export function MakhanChor({
 
       {/* Win / Caught / Time's Up Modal Overlay */}
       {phase !== 'PLAYING' && !resultDismissed && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0c061d]/75 p-4">
+        <div className="safe-modal fixed inset-0 z-30 flex items-center justify-center bg-[#0c061d]/75">
           <div
-            className={`relative ${
+            className={`safe-modal-panel relative ${
               phase === 'CAUGHT' ? 'animate-pop-in-delayed' : 'animate-pop-in'
             } w-full max-w-[310px] rounded-2xl border p-6 text-center shadow-2xl ${
               phase === 'CAUGHT'

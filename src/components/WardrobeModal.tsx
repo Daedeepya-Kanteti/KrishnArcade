@@ -26,14 +26,14 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#070515]/80"
+      className="safe-modal fixed inset-0 z-50 flex items-center justify-center bg-[#070515]/80"
       onClick={() => {
         sfxButtonTap();
         onClose();
       }}
     >
       <div
-        className="relative w-full max-w-lg rounded-3xl border border-amber-200/35 bg-[#150f30] shadow-[0_24px_70px_rgba(0,0,0,0.65)] p-5 sm:p-6 max-h-[88vh] overflow-y-auto"
+        className="safe-modal-panel relative w-full max-w-lg rounded-3xl border border-amber-200/35 bg-[#150f30] shadow-[0_24px_70px_rgba(0,0,0,0.65)] p-5 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <button
