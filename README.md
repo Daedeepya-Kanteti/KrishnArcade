@@ -233,8 +233,8 @@ npm run preview
 
 ---
 
-### Gameplay Demo
-![KrishnArcade Gameplay Demo](docs/screenshots/gameplay-demo.gif)
+### Gameplay Demo Video
+https://drive.google.com/file/d/1nqu5L_9qmSF8pzWQGTE0YvZRC1fiXOV5/view?usp=drivesdk
 
 ### 📸 Screenshots
 
