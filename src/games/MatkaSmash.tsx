@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Bell,
+  BellOff,
   Compass,
   Grid2X2,
   Play,
@@ -13,6 +15,10 @@ import {
   X,
 } from 'lucide-react';
 import { LevelGridEntry, LevelSelectModal } from '../components/LevelSelectModal';
+import { ControlsCheatSheet } from '../components/ControlsCheatSheet';
+import { ShareScoreButton, StarRating } from '../components/StarRating';
+import { isSfxMuted, setSfxMuted, sfxSlingshotCreak } from '../utils/sfx';
+import { countGameStars } from '../utils/storage';
 import { createOrbitCameraRig, OrbitCameraRig } from '../three/cameraRig';
 import {
   buildMatkaCourtyard,
@@ -44,12 +50,21 @@ interface MatkaSmashProps {
   playerName: string;
   bestScore: number;
   levelsCleared: number;
+  levelStars?: Record<number, number>;
+  festivalScore?: number;
   muted: boolean;
   onToggleMute: () => void;
+  sfxMuted?: boolean;
+  onToggleSfx?: () => void;
   onBack: () => void;
   onSwitchPlayer: () => void;
   onOpenLeaderboard: () => void;
-  onRecordResult: (deltaScore: number, runScore: number, levelCleared: number) => void;
+  onRecordResult: (
+    deltaScore: number,
+    runScore: number,
+    levelCleared: number,
+    stars?: number
+  ) => void;
 }
 
 type Phase = 'playing' | 'won' | 'lost';
@@ -97,13 +112,29 @@ export function MatkaSmash({
   playerName,
   bestScore,
   levelsCleared,
+  levelStars,
+  festivalScore = 0,
   muted,
   onToggleMute,
+  sfxMuted,
+  onToggleSfx,
   onBack,
   onSwitchPlayer,
   onOpenLeaderboard,
   onRecordResult,
 }: MatkaSmashProps) {
+  const [localSfxMuted, setLocalSfxMuted] = useState(() => isSfxMuted());
+  const effectiveSfxMuted = sfxMuted !== undefined ? sfxMuted : localSfxMuted;
+  const handleToggleSfx = () => {
+    if (onToggleSfx) {
+      onToggleSfx();
+      return;
+    }
+    const next = !effectiveSfxMuted;
+    setSfxMuted(next);
+    setLocalSfxMuted(next);
+    if (!next) playButtonTap();
+  };
   const startIdx = Math.min(MATKA_LEVELS.length - 1, Math.max(0, levelsCleared));
   const [levelIdx, setLevelIdx] = useState(startIdx);
   const [resetTick, setResetTick] = useState(0);
@@ -116,6 +147,7 @@ export function MatkaSmash({
   const [throwsLeft, setThrowsLeft] = useState(level.throws);
   const [smashed, setSmashed] = useState(0);
   const [score, setScore] = useState(0);
+  const [lastStars, setLastStars] = useState(1);
   const [combo, setCombo] = useState(0);
   const [aimingUi, setAimingUi] = useState(false);
   const [hasThrownOnce, setHasThrownOnce] = useState(false);
@@ -142,6 +174,8 @@ export function MatkaSmash({
     smashed: 0,
     score: 0,
     combo: 0,
+    maxCombo: 0,
+    bronzeHits: 0,
     streakHitThisThrow: false,
     aiming: false,
     pointerId: -1,
@@ -220,6 +254,8 @@ export function MatkaSmash({
     sim.smashed = 0;
     sim.score = 0;
     sim.combo = 0;
+    sim.maxCombo = 0;
+    sim.bronzeHits = 0;
     sim.streakHitThisThrow = false;
     sim.aiming = false;
     sim.pointerId = -1;
@@ -500,6 +536,7 @@ export function MatkaSmash({
       const dy = (e.clientY - sim.dragStartY) / MAX_PULL_PX;
       sim.pullX = Math.max(-1.08, Math.min(1.08, dx));
       sim.pullY = Math.max(0.0, Math.min(1.18, 0.22 + dy));
+      sfxSlingshotCreak(Math.hypot(sim.pullX, sim.pullY) / 1.2);
     };
 
     const releaseShot = () => {
@@ -578,17 +615,25 @@ export function MatkaSmash({
 
       let finalScore = sim.score;
       let cleared = 0;
+      let earnedStars = 0;
       if (outcome === 'won') {
         const bonus = sim.throwsLeft * 120;
         finalScore += bonus;
         sim.score = finalScore;
         setScore(finalScore);
         cleared = lv.level;
+        earnedStars =
+          sim.bronzeHits === 0 && sim.maxCombo >= 2
+            ? 3
+            : sim.bronzeHits === 0 && sim.throwsLeft >= 1
+            ? 2
+            : 1;
+        setLastStars(earnedStars);
         playVictoryCelebration();
       } else {
         playCaughtSound();
       }
-      onRecordResultRef.current(finalScore, finalScore, cleared);
+      onRecordResultRef.current(finalScore, finalScore, cleared, earnedStars || undefined);
     };
 
     const tick = () => {
@@ -693,6 +738,7 @@ export function MatkaSmash({
               } else {
                 sim.combo = Math.min(4, sim.combo + 1);
               }
+              sim.maxCombo = Math.max(sim.maxCombo, sim.combo);
               const mult = Math.max(1, sim.combo);
               const pts = 100 * mult;
               sim.score += pts;
@@ -718,6 +764,7 @@ export function MatkaSmash({
             } else if (!sim.pebbleBouncedBronze) {
               // Heavy bronze decoy pot deflects the pebble cleanly with metallic clang
               sim.pebbleBouncedBronze = true;
+              sim.bronzeHits += 1;
               bounceNormal.subVectors(closest, pot.worldCenter).normalize();
               if (bounceNormal.lengthSq() < 0.01) bounceNormal.set(0, 0.3, 1).normalize();
               const dot = sim.pebbleVel.dot(bounceNormal);
@@ -938,6 +985,24 @@ export function MatkaSmash({
             )}
             <span className="hidden sm:inline">{muted ? 'Music' : '♪ Flute'}</span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleToggleSfx}
+            aria-label={effectiveSfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+            title={effectiveSfxMuted ? 'SFX Off — click to enable' : 'SFX On — click to mute'}
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
+              effectiveSfxMuted
+                ? 'border-white/15 bg-[#241645] text-cream-muted/55 hover:text-cream'
+                : 'border-teal-300/45 bg-teal-500/15 text-teal-200 hover:bg-teal-500/25'
+            }`}
+          >
+            {effectiveSfxMuted ? (
+              <BellOff className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Bell className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
         </div>
       </header>
 
@@ -968,17 +1033,26 @@ export function MatkaSmash({
           )}
         </div>
 
-        {/* Reset Camera corner control */}
-        <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
+        {/* Reset Camera & Controls Cheat-Sheet */}
+        <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
           <button
             type="button"
             onClick={handleResetCamera}
-            title="Reset Camera (Right/Middle/Shift+Left drag, Q·E, Scroll, or 2-finger drag)"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-300/30 bg-[#180f33]/88 px-2.5 text-xs font-medium text-cream-muted hover:text-cream hover:border-amber-300/60 transition-colors"
+            title="Reset Camera (R)"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-amber-300/30 bg-[#180f33]/88 px-2.5 text-xs font-medium text-cream-muted hover:text-cream hover:border-amber-300/60 transition-colors"
           >
             <Compass className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
             <span className="hidden sm:inline">Reset Camera</span>
           </button>
+          <ControlsCheatSheet
+            title="Matka Smash"
+            hints={[
+              { keys: 'Drag & Release', action: 'Aim & throw' },
+              { keys: 'Drag / Q·E', action: 'Orbit camera' },
+              { keys: 'Scroll / Pinch', action: 'Zoom' },
+              { keys: 'R', action: 'Reset camera' },
+            ]}
+          />
         </div>
 
         {/* Floating combo / bronze clang callout toasts */}
@@ -1034,6 +1108,11 @@ export function MatkaSmash({
               <h2 className="font-display text-2xl font-bold text-cream">
                 {phase === 'won' ? 'Courtyard Smashed!' : 'Out of Throws'}
               </h2>
+              {phase === 'won' && (
+                <div className="mt-2">
+                  <StarRating stars={lastStars} size="lg" />
+                </div>
+              )}
               <p className="mt-1 text-xs sm:text-sm text-cream-muted">
                 Level {level.level} · {level.name}
               </p>
@@ -1082,6 +1161,21 @@ export function MatkaSmash({
                   <span>{phase === 'won' ? 'Replay Level' : 'Play Again'}</span>
                 </button>
 
+                {phase === 'won' && (
+                  <ShareScoreButton
+                    className="w-full"
+                    payload={{
+                      playerName,
+                      gameTitle: 'Matka Smash 3D',
+                      level: level.level,
+                      stars: lastStars,
+                      totalStars: Math.max(countGameStars(levelStars), lastStars),
+                      festivalScore: festivalScore || score,
+                      allClear: levelIdx === MATKA_LEVELS.length - 1,
+                    }}
+                  />
+                )}
+
                 <button
                   type="button"
                   onClick={() => {
@@ -1127,6 +1221,7 @@ export function MatkaSmash({
           entries={levelEntries}
           currentLevelIdx={levelIdx}
           levelsCleared={levelsCleared}
+          levelStars={levelStars}
           onSelect={launchLevel}
           onClose={() => setShowLevels(false)}
         />

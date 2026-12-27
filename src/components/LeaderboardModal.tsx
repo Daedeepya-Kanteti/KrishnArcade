@@ -9,11 +9,13 @@ import {
   normalizePlayerId,
 } from '../utils/leaderboard';
 import { playButtonTap } from '../utils/sound';
+import { ShareScoreButton } from './StarRating';
 
 interface LeaderboardModalProps {
   store: LeaderboardStore;
   currentPlayer: string;
   initialTab?: LeaderboardGameId;
+  totalStars?: number;
   onClose: () => void;
 }
 
@@ -30,6 +32,7 @@ export function LeaderboardModal({
   store,
   currentPlayer,
   initialTab = 'festival',
+  totalStars,
   onClose,
 }: LeaderboardModalProps) {
   const [tab, setTab] = useState<LeaderboardGameId>(initialTab);
@@ -192,6 +195,27 @@ export function LeaderboardModal({
               </div>
             );
           })}
+        </div>
+
+        {/* Share Footer */}
+        <div className="mt-3 pt-3 border-t border-amber-300/18 flex items-center justify-between gap-3 shrink-0">
+          <span className="text-[11px] text-cream-muted">
+            {typeof totalStars === 'number'
+              ? `Total Stars Earned: ${totalStars}★`
+              : `Sharing ${activeTabMeta.shortLabel} standings`}
+          </span>
+          <ShareScoreButton
+            compact
+            payload={{
+              playerName: currentPlayer,
+              gameTitle: activeTabMeta.shortLabel,
+              festivalScore:
+                store.festival.find((e) => e.playerId === currentId)?.score ??
+                entries.find((e) => e.playerId === currentId)?.score ??
+                0,
+              totalStars,
+            }}
+          />
         </div>
       </div>
     </div>

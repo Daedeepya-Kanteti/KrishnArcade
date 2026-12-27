@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { isLowQuality } from '../utils/storage';
 
 export function detectSoftwareGl(): boolean {
   try {
@@ -37,9 +38,10 @@ export function createCourtyardRenderer(
   fogDensity = 0.032
 ): StudioContext {
   const isSoftwareGl = detectSoftwareGl();
+  const lowQuality = isLowQuality();
 
   const renderer = new THREE.WebGLRenderer({
-    antialias: !isSoftwareGl,
+    antialias: !isSoftwareGl && !lowQuality,
     powerPreference: 'high-performance',
     alpha: false,
   });
@@ -47,8 +49,10 @@ export function createCourtyardRenderer(
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
-  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = !isSoftwareGl;
+  renderer.setPixelRatio(
+    isSoftwareGl || lowQuality ? 1 : Math.min(window.devicePixelRatio || 1, 2)
+  );
+  renderer.shadowMap.enabled = !isSoftwareGl && !lowQuality;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setClearColor(fogColorHex, 1);
 
@@ -333,7 +337,7 @@ export function setupCourtyardLights(
   // Warm golden directional key light
   const keyLight = new THREE.DirectionalLight(0xffdca0, 1.85);
   keyLight.position.set(7.5, 13, 6.5);
-  if (!isSoftwareGl) {
+  if (!isSoftwareGl && !isLowQuality()) {
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.width = 1024;
     keyLight.shadow.mapSize.height = 1024;
@@ -367,9 +371,10 @@ export function createTwinklingStars(
   radiusMin = 18,
   radiusMax = 36
 ): { update: (elapsed: number) => void } {
-  const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-  const phases = new Float32Array(count);
+  const effectiveCount = isLowQuality() ? Math.max(28, Math.floor(count * 0.45)) : count;
+  const positions = new Float32Array(effectiveCount * 3);
+  const colors = new Float32Array(effectiveCount * 3);
+  const phases = new Float32Array(effectiveCount);
 
   const palette = [
     new THREE.Color(0xfff4d6),
@@ -378,7 +383,7 @@ export function createTwinklingStars(
     new THREE.Color(0x99f6e4),
   ];
 
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < effectiveCount; i++) {
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.random() * Math.PI * 0.44;
     const r = radiusMin + Math.random() * (radiusMax - radiusMin);
@@ -425,6 +430,7 @@ export function createFloatingFireflies(
   maxY = 4.6,
   spreadZ = 9
 ): { update: (elapsed: number, dt: number) => void } {
+  const effectiveCount = isLowQuality() ? Math.max(6, Math.floor(count * 0.35)) : count;
   const geo = new THREE.OctahedronGeometry(0.06, 0);
   const mat = new THREE.MeshBasicMaterial({
     color: 0xfde68a,
@@ -434,11 +440,11 @@ export function createFloatingFireflies(
     depthWrite: false,
   });
 
-  const mesh = new THREE.InstancedMesh(geo, mat, count);
+  const mesh = new THREE.InstancedMesh(geo, mat, effectiveCount);
   mesh.frustumCulled = false;
   scene.add(mesh);
 
-  const base = Array.from({ length: count }, () => ({
+  const base = Array.from({ length: effectiveCount }, () => ({
     x: (Math.random() - 0.5) * spreadX * 2,
     y: minY + Math.random() * (maxY - minY),
     z: (Math.random() - 0.5) * spreadZ * 2,
@@ -451,7 +457,7 @@ export function createFloatingFireflies(
 
   return {
     update: (elapsed: number) => {
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < effectiveCount; i++) {
         const b = base[i];
         const t = elapsed * b.speed + b.phase;
         dummy.position.set(

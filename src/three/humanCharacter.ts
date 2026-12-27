@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { getSurfaceTextures } from './pbrMaterials';
+import { getActiveCosmetic, type CosmeticId } from '../utils/cosmetics';
 
 export type HumanCharacterRole =
   | 'krishna'
@@ -115,6 +116,7 @@ export interface ArticulatedCharacterRig {
   gaitPhase: number;
   lanternGlow?: THREE.MeshStandardMaterial;
   halo?: THREE.Group;
+  cosmeticUpdate?: (elapsed: number, speedNorm: number) => void;
 }
 
 /**
@@ -672,6 +674,11 @@ export function animateArticulatedCharacter(
     8,
     dt
   );
+
+  // Subtle cosmetic aura/petal/firefly animations for Bal Krishna Wardrobe
+  if (rig.cosmeticUpdate) {
+    rig.cosmeticUpdate(elapsed, clamped);
+  }
 }
 
 /**
@@ -681,8 +688,14 @@ export function animateArticulatedCharacter(
 export function createBalKrishnaRig(options?: {
   scale?: number;
   faceNegZ?: boolean;
+  cosmetic?: CosmeticId;
 }): ArticulatedCharacterRig {
   const scale = options?.scale ?? 1.0;
+  const cosmetic: CosmeticId = options?.cosmetic ?? getActiveCosmetic();
+  const isMoonlight = cosmetic === 'moonlight';
+  const isRoyalCrown = cosmetic === 'royal_crown';
+  const isMarigold = cosmetic === 'marigold';
+  const isFireflyTrail = cosmetic === 'firefly_trail';
   const fabric = getSurfaceTextures('fabric');
 
   const skinMat = new THREE.MeshStandardMaterial({
@@ -697,17 +710,21 @@ export function createBalKrishnaRig(options?: {
     opacity: 0.58,
   });
   const dhotiMat = new THREE.MeshStandardMaterial({
-    color: 0xf4be33,
-    roughness: 0.82,
-    metalness: 0.03,
+    color: isMoonlight ? 0xdbeafe : 0xf4be33,
+    emissive: isMoonlight ? 0x38bdf8 : 0x000000,
+    emissiveIntensity: isMoonlight ? 0.3 : 0,
+    roughness: isMoonlight ? 0.42 : 0.82,
+    metalness: isMoonlight ? 0.28 : 0.03,
     bumpMap: fabric.bumpMap,
     bumpScale: 0.014,
     roughnessMap: fabric.roughnessMap,
     side: THREE.DoubleSide,
   });
   const drapeMat = new THREE.MeshStandardMaterial({
-    color: 0xd96b27,
-    roughness: 0.84,
+    color: isMoonlight ? 0x60a5fa : isMarigold ? 0xf97316 : 0xd96b27,
+    emissive: isMoonlight ? 0x38bdf8 : isMarigold ? 0xf59e0b : 0x000000,
+    emissiveIntensity: isMoonlight ? 0.22 : isMarigold ? 0.14 : 0,
+    roughness: isMoonlight ? 0.48 : 0.84,
     bumpMap: fabric.bumpMap,
     bumpScale: 0.016,
     side: THREE.DoubleSide,
@@ -996,9 +1013,9 @@ export function createBalKrishnaRig(options?: {
   headPivot.add(tuft);
 
   const plumeMat = new THREE.MeshStandardMaterial({
-    color: 0x0d9488,
-    emissive: 0x14b8a6,
-    emissiveIntensity: 0.65,
+    color: isRoyalCrown ? 0x14b8a6 : 0x0d9488,
+    emissive: isRoyalCrown ? 0xfde047 : 0x14b8a6,
+    emissiveIntensity: isRoyalCrown ? 1.15 : 0.65,
     roughness: 0.25,
     metalness: 0.4,
   });
@@ -1021,6 +1038,154 @@ export function createBalKrishnaRig(options?: {
   plumeEye.position.set(0.092, 0.65, 0.042);
   headPivot.add(plumeEye);
 
+  // --- WARDROBE COSMETIC ATTACHMENTS ---
+  let cosmeticUpdate: ((elapsed: number, speedNorm: number) => void) | undefined;
+
+  if (isRoyalCrown) {
+    const crownBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.165, 0.145, 0.075, 12, 1, true),
+      new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.35,
+        metalness: 0.9,
+        roughness: 0.2,
+        side: THREE.DoubleSide,
+      })
+    );
+    crownBand.position.set(0, 0.43, 0);
+    headPivot.add(crownBand);
+
+    const gem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.032, 0),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    gem.position.set(0, 0.445, 0.16);
+    headPivot.add(gem);
+
+    const auraRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.18, 0.014, 6, 20),
+      new THREE.MeshBasicMaterial({
+        color: 0xfde047,
+        transparent: true,
+        opacity: 0.72,
+      })
+    );
+    auraRing.position.set(0.08, 0.65, 0.02);
+    headPivot.add(auraRing);
+
+    cosmeticUpdate = (elapsed: number) => {
+      auraRing.rotation.z = elapsed * 1.4;
+      const pulse = 0.92 + Math.sin(elapsed * 3.8) * 0.14;
+      auraRing.scale.setScalar(pulse);
+    };
+  } else if (isMarigold) {
+    const marigoldMat1 = new THREE.MeshStandardMaterial({
+      color: 0xf97316,
+      emissive: 0xea580c,
+      emissiveIntensity: 0.25,
+      roughness: 0.65,
+    });
+    const marigoldMat2 = new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      emissive: 0xeab308,
+      emissiveIntensity: 0.25,
+      roughness: 0.62,
+    });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const bead = new THREE.Mesh(
+        new THREE.SphereGeometry(0.028, 7, 7),
+        i % 2 === 0 ? marigoldMat1 : marigoldMat2
+      );
+      bead.position.set(Math.sin(a) * 0.145, 0.23 - Math.cos(a) * 0.06, Math.cos(a) * 0.13);
+      torsoPivot.add(bead);
+    }
+
+    const petalsGroup = new THREE.Group();
+    const petalItems: Array<{ mesh: THREE.Mesh; angle: number; yBase: number; radius: number }> = [];
+    for (let i = 0; i < 7; i++) {
+      const petal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.028, 0),
+        new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? 0xfb923c : 0xfde047,
+          transparent: true,
+          opacity: 0.9,
+        })
+      );
+      petal.scale.set(1.2, 0.45, 0.9);
+      const angle = (i / 7) * Math.PI * 2;
+      const yBase = 0.26 + (i % 3) * 0.18;
+      const radius = 0.34 + (i % 2) * 0.08;
+      petalsGroup.add(petal);
+      petalItems.push({ mesh: petal, angle, yBase, radius });
+    }
+    facing.add(petalsGroup);
+
+    cosmeticUpdate = (elapsed: number) => {
+      petalItems.forEach((p, idx) => {
+        const a = p.angle + elapsed * (0.95 + idx * 0.08);
+        p.mesh.position.set(
+          Math.cos(a) * p.radius,
+          p.yBase + Math.sin(elapsed * 2.1 + idx) * 0.09,
+          Math.sin(a) * p.radius
+        );
+        p.mesh.rotation.y = a * 2;
+        p.mesh.rotation.x = Math.sin(elapsed * 2.4 + idx) * 0.8;
+      });
+    };
+  } else if (isFireflyTrail) {
+    const motes: Array<{ mesh: THREE.Mesh; phase: number; radius: number; height: number }> = [];
+    for (let i = 0; i < 9; i++) {
+      const mote = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.026, 0),
+        new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? 0xfef08a : 0xfbbf24,
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      const phase = (i / 9) * Math.PI * 2;
+      const radius = 0.28 + (i % 3) * 0.12;
+      const height = 0.16 + (i % 4) * 0.17;
+      facing.add(mote);
+      motes.push({ mesh: mote, phase, radius, height });
+    }
+
+    cosmeticUpdate = (elapsed: number, speedNorm: number) => {
+      const trailing = Math.min(0.45, speedNorm * 0.35);
+      motes.forEach((m, i) => {
+        const a = elapsed * (1.8 + (i % 3) * 0.4) + m.phase;
+        m.mesh.position.set(
+          Math.cos(a) * m.radius,
+          m.height + Math.sin(a * 1.4) * 0.08,
+          Math.sin(a) * m.radius - trailing * ((i % 3) * 0.65)
+        );
+        const s = 0.55 + Math.sin(elapsed * 4.5 + i) * 0.45;
+        m.mesh.scale.setScalar(Math.max(0.2, s));
+      });
+    };
+  } else if (isMoonlight) {
+    const moonHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.28, 0.012, 6, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc,
+        transparent: true,
+        opacity: 0.48,
+      })
+    );
+    moonHalo.rotation.x = Math.PI / 2;
+    moonHalo.position.y = 0.05;
+    root.add(moonHalo);
+
+    cosmeticUpdate = (elapsed: number) => {
+      const s = 0.95 + Math.sin(elapsed * 2.4) * 0.08;
+      moonHalo.scale.setScalar(s);
+    };
+  }
+
   return {
     root,
     bodyPivot,
@@ -1036,6 +1201,7 @@ export function createBalKrishnaRig(options?: {
     rightKnee: rightL.knee,
     drapePivot,
     gaitPhase: Math.random() * Math.PI * 2,
+    cosmeticUpdate,
   };
 }
 

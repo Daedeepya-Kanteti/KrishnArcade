@@ -20,6 +20,9 @@ import {
 import { GameHeader } from '../components/GameHeader';
 import { LevelSelectModal } from '../components/LevelSelectModal';
 import { PeacockFeatherIcon, MakhanPotIcon } from '../components/FestiveArtwork';
+import { ControlsCheatSheet } from '../components/ControlsCheatSheet';
+import { ShareScoreButton, StarRating } from '../components/StarRating';
+import { countGameStars } from '../utils/storage';
 import {
   createCourtyardRenderer,
   createFloatingFireflies,
@@ -565,19 +568,32 @@ function mapKeyToDir(key: string): Direction | null {
 interface MakhanChorProps {
   playerName: string;
   levelsCleared: number;
+  levelStars?: Record<number, number>;
+  festivalScore?: number;
   muted: boolean;
   onToggleMute: () => void;
+  sfxMuted?: boolean;
+  onToggleSfx?: () => void;
   onBack: () => void;
   onSwitchPlayer: () => void;
   onOpenLeaderboard: () => void;
-  onRecordProgress: (deltaScore: number, levelCleared: number, runScore: number) => void;
+  onRecordProgress: (
+    deltaScore: number,
+    levelCleared: number,
+    runScore: number,
+    stars?: number
+  ) => void;
 }
 
 export function MakhanChor({
   playerName,
   levelsCleared,
+  levelStars,
+  festivalScore = 0,
   muted,
   onToggleMute,
+  sfxMuted,
+  onToggleSfx,
   onBack,
   onSwitchPlayer,
   onOpenLeaderboard,
@@ -590,6 +606,7 @@ export function MakhanChor({
   const [feathers, setFeathers] = useState(LEVELS[0].feathers);
   const [runScore, setRunScore] = useState(0);
   const [levelEarned, setLevelEarned] = useState(0);
+  const [lastStars, setLastStars] = useState(1);
   const [lastMovesBonus, setLastMovesBonus] = useState(0);
   const [phase, setPhase] = useState<GamePhase>('PLAYING');
   const [resultDismissed, setResultDismissed] = useState(false);
@@ -797,9 +814,12 @@ export function MakhanChor({
         const featherBonus = feathersRef.current * 40;
         const earned = 120 + lvl.level * 30 + movesBonus + featherBonus;
         const nextTotal = runScoreRef.current + earned;
+        const earnedStars =
+          nextMoves <= lvl.par ? (feathersRef.current >= lvl.feathers ? 3 : 2) : 1;
         runScoreRef.current = nextTotal;
         setLevelEarned(earned);
         setLastMovesBonus(movesBonus);
+        setLastStars(earnedStars);
         setRunScore(nextTotal);
         shakeRef.current = 0.28;
         showCallout(
@@ -808,7 +828,7 @@ export function MakhanChor({
         );
         sceneApiRef.current?.spawnBurst(lvl.pot.x, lvl.pot.y, levelIdxRef.current === LEVELS.length - 1 ? 64 : 36, 0xfcd34d);
         playVictoryCelebration();
-        onRecordRef.current(earned, lvl.level, nextTotal);
+        onRecordRef.current(earned, lvl.level, nextTotal, earnedStars);
 
         const nextPhase: GamePhase =
           levelIdxRef.current === LEVELS.length - 1 ? 'ALL_CLEAR' : 'LEVEL_WIN';
@@ -1818,6 +1838,8 @@ export function MakhanChor({
           playerName={playerName}
           muted={muted}
           onToggleMute={onToggleMute}
+          sfxMuted={sfxMuted}
+          onToggleSfx={onToggleSfx}
           onSwitchPlayer={() => {
             clearAutoTimers();
             onSwitchPlayer();
@@ -1841,19 +1863,32 @@ export function MakhanChor({
       <div className="relative flex-1 min-h-0 touch-none select-none">
         <div ref={mountRef} className="absolute inset-0 z-0" />
 
-        {/* Reset 3D Camera button */}
-        <button
-          type="button"
-          onClick={() => {
-            playButtonTap();
-            sceneApiRef.current?.resetCamera();
-          }}
-          title="Reset camera (Right/Middle/Shift+Left drag, Q·E, Scroll, or 2-finger drag)"
-          aria-label="Reset camera"
-          className="arcade-btn arcade-btn-ghost absolute top-3 right-3 z-10 flex h-9 w-9 items-center justify-center rounded-lg bg-[#120a2c]/82 text-amber-200/90 hover:text-amber-100"
-        >
-          <Camera className="h-4 w-4" aria-hidden="true" />
-        </button>
+        {/* Reset 3D Camera & Controls Cheat-Sheet */}
+        <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              playButtonTap();
+              sceneApiRef.current?.resetCamera();
+            }}
+            title="Reset camera (R)"
+            aria-label="Reset camera"
+            className="arcade-btn arcade-btn-ghost flex h-8 w-8 items-center justify-center rounded-full bg-[#120a2c]/85 text-amber-200/90 hover:text-amber-100"
+          >
+            <Camera className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <ControlsCheatSheet
+            title="Makhan Chor"
+            hints={[
+              { keys: 'WASD / Arrows', action: 'Sneak tile' },
+              { keys: 'Tap / Swipe', action: 'Move Krishna' },
+              { keys: 'F', action: 'Distract feather' },
+              { keys: 'Drag / Q·E', action: 'Orbit camera' },
+              { keys: 'Scroll / Pinch', action: 'Zoom' },
+              { keys: 'R', action: 'Reset camera' },
+            ]}
+          />
+        </div>
 
         {/* Floating Feedback Callout */}
         {callout && (
@@ -2080,6 +2115,11 @@ export function MakhanChor({
                 ? 'Courtyard Master!'
                 : 'Makhan Claimed!'}
             </h2>
+            {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR') && (
+              <div className="mt-2">
+                <StarRating stars={lastStars} size="lg" />
+              </div>
+            )}
             <p className="mt-1.5 text-sm text-cream-muted">
               {phase === 'CAUGHT'
                 ? catcherName === 'Yashoda'
@@ -2089,8 +2129,8 @@ export function MakhanChor({
                 ? `Out of moves! Reach the Makhan pot within ${currentLevel.maxMoves} moves.`
                 : phase === 'ALL_CLEAR'
                 ? `All 10 levels cleared! +${levelEarned} pts · Total ${runScore} pts`
-                : `+${levelEarned} pts (${moves}/${currentLevel.maxMoves} moves${
-                    lastMovesBonus > 0 ? ` · +${lastMovesBonus} speed bonus` : ''
+                : `+${levelEarned} pts (${moves}/${currentLevel.maxMoves} moves · par ${currentLevel.par}${
+                    lastMovesBonus > 0 ? ` · +${lastMovesBonus} bonus` : ''
                   })`}
             </p>
             <div className="mt-5 flex flex-col gap-2.5">
@@ -2123,6 +2163,20 @@ export function MakhanChor({
                   ? 'Replay Level'
                   : 'Play Again'}
               </button>
+              {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR') && (
+                <ShareScoreButton
+                  className="w-full"
+                  payload={{
+                    playerName,
+                    gameTitle: 'Makhan Chor 3D',
+                    level: currentLevel.level,
+                    stars: lastStars,
+                    totalStars: Math.max(countGameStars(levelStars), lastStars),
+                    festivalScore: festivalScore || runScore,
+                    allClear: phase === 'ALL_CLEAR',
+                  }}
+                />
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -2145,6 +2199,7 @@ export function MakhanChor({
           entries={MAKHAN_LEVEL_ENTRIES}
           currentLevelIdx={levelIdx}
           levelsCleared={levelsCleared}
+          levelStars={levelStars}
           onSelect={(idx) => resetLevel(idx)}
           onClose={() => setLevelSelectOpen(false)}
         />

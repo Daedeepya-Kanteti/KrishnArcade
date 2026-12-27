@@ -3,8 +3,9 @@
 // leaderboard button, and mute toggle neatly above the 3D scene with zero overlap.
 
 import React from 'react';
-import { ArrowLeft, Grid3X3, Trophy, User, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Bell, BellOff, Grid3X3, Trophy, User, Volume2, VolumeX } from 'lucide-react';
 import { playButtonTap } from '../utils/sound';
+import { isSfxMuted, setSfxMuted } from '../utils/sfx';
 
 interface GameHeaderProps {
   title: string;
@@ -16,6 +17,8 @@ interface GameHeaderProps {
   playerName?: string;
   muted: boolean;
   onToggleMute: () => void;
+  sfxMuted?: boolean;
+  onToggleSfx?: () => void;
   onBack: () => void;
   onOpenLevels?: () => void;
   onOpenLeaderboard?: () => void;
@@ -34,6 +37,8 @@ export function GameHeader({
   playerName,
   muted,
   onToggleMute,
+  sfxMuted,
+  onToggleSfx,
   onBack,
   onOpenLevels,
   onOpenLeaderboard,
@@ -41,6 +46,18 @@ export function GameHeader({
   compact = true,
   progress,
 }: GameHeaderProps) {
+  const [localSfxMuted, setLocalSfxMuted] = React.useState(() => isSfxMuted());
+  const effectiveSfxMuted = sfxMuted !== undefined ? sfxMuted : localSfxMuted;
+  const handleToggleSfx = () => {
+    if (onToggleSfx) {
+      onToggleSfx();
+      return;
+    }
+    const next = !effectiveSfxMuted;
+    setSfxMuted(next);
+    setLocalSfxMuted(next);
+    if (!next) playButtonTap();
+  };
   if (compact) {
     return (
       <header className="relative z-20 w-full bg-[#0d0722]/96 border-b border-amber-300/22 px-3 sm:px-5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.48)]">
@@ -158,6 +175,24 @@ export function GameHeader({
                   <Volume2 className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
                   <span className="text-[11px] font-semibold text-amber-200">♪ Flute</span>
                 </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleSfx}
+              aria-label={effectiveSfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+              title={effectiveSfxMuted ? 'SFX Off — click to enable' : 'SFX On — click to mute'}
+              className={`arcade-btn arcade-btn-ghost inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg shrink-0 ${
+                effectiveSfxMuted
+                  ? 'text-cream-muted/55 border-white/12'
+                  : 'text-teal-200 border-teal-300/40'
+              }`}
+            >
+              {effectiveSfxMuted ? (
+                <BellOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Bell className="h-4 w-4" aria-hidden="true" />
               )}
             </button>
           </div>

@@ -2,6 +2,23 @@
 // Synthesizes gentle flute notes (Raga Bhupali pentatonic), soothing ambient background music,
 // chimes, and celebratory bursts — zero external audio dependencies.
 
+import {
+  sfxBrassBellAndShatter,
+  sfxBronzeClang,
+  sfxButtonTap,
+  sfxDashJump,
+  sfxDrumThud,
+  sfxFootstep,
+  sfxKaliyaSplash,
+  sfxKaliyaWarning,
+  sfxMatkaShatter,
+  sfxPickupChime,
+  sfxShieldActivate,
+  sfxShieldBreak,
+  sfxSlingshotRelease,
+  sfxVictoryStinger,
+} from './sfx';
+
 const MUTE_KEY = 'krishnarcade_muted_v1';
 
 // Pentatonic frequencies: Sa (C5), Re (D5), Ga (E5), Pa (G5), Dha (A5)
@@ -315,65 +332,15 @@ export function playFluteNote(petalIndex: number, duration = 0.52, volume = 0.2)
 }
 
 export function playSoftStep(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(220, now);
-  osc.frequency.exponentialRampToValueAtTime(110, now + 0.06);
-
-  gain.gain.setValueAtTime(0.075, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.08);
+  sfxFootstep();
 }
 
 export function playFeatherChime(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const notes = [659.25, 880, 1046.5];
-  const now = ctx.currentTime;
-  notes.forEach((f, idx) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    const start = now + idx * 0.07;
-    osc.frequency.setValueAtTime(f, start);
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.13, start + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.36);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.38);
-  });
+  sfxPickupChime();
 }
 
 export function playCaughtSound(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const notes = [293.66, 261.63, 220];
-  notes.forEach((f, idx) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    const start = now + idx * 0.09;
-    osc.frequency.setValueAtTime(f, start);
-    osc.frequency.exponentialRampToValueAtTime(f * 0.92, start + 0.18);
-    gain.gain.setValueAtTime(0.13, start);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.24);
-  });
+  sfxDrumThud();
 }
 
 export function playStackPlace(tierIndex: number, isPerfect: boolean): void {
@@ -414,327 +381,51 @@ export function playStackPlace(tierIndex: number, isPerfect: boolean): void {
 }
 
 export function playVictoryCelebration(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const melody = [523.25, 659.25, 783.99, 1046.5];
-  melody.forEach((freq, idx) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = idx === melody.length - 1 ? 'triangle' : 'sine';
-    const start = now + idx * 0.095;
-    osc.frequency.setValueAtTime(freq, start);
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.16, start + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.48);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.5);
-  });
+  sfxVictoryStinger();
 }
 
 export function playButtonTap(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(587.33, now);
-  gain.gain.setValueAtTime(0.06, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.08);
+  sfxButtonTap();
 }
 
 export function playHandiSmash(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-
-  const bufferSize = Math.floor(ctx.sampleRate * 0.16);
-  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) {
-    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
-  }
-  const noise = ctx.createBufferSource();
-  noise.buffer = buffer;
-
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(900, now);
-
-  const noiseGain = ctx.createGain();
-  noiseGain.gain.setValueAtTime(0.22, now);
-  noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
-
-  noise.connect(filter);
-  filter.connect(noiseGain);
-  noiseGain.connect(ctx.destination);
-  noise.start(now);
-
-  playVictoryCelebration();
+  sfxBrassBellAndShatter();
 }
 
-export function playPotPickup(multiplier = 1): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const baseIdx = Math.min(BANSURI_NOTES.length - 1, Math.max(0, multiplier - 1));
-  const freq = BANSURI_NOTES[baseIdx] * 1.15;
-
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(freq, now);
-  osc.frequency.exponentialRampToValueAtTime(freq * 1.32, now + 0.08);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.13, now + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.24);
+export function playPotPickup(_multiplier = 1): void {
+  sfxPickupChime();
 }
 
 export function playDashJump(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(290, now);
-  osc.frequency.exponentialRampToValueAtTime(590, now + 0.12);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.09, now + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.15);
+  sfxDashJump();
 }
 
 export function playShieldActivate(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    const start = now + idx * 0.045;
-    osc.frequency.setValueAtTime(f, start);
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.11, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.36);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.38);
-  });
+  sfxShieldActivate();
 }
 
 export function playShieldBreak(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [880, 659.25, 440].forEach((f, idx) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    const start = now + idx * 0.04;
-    osc.frequency.setValueAtTime(f, start);
-    osc.frequency.exponentialRampToValueAtTime(f * 0.72, start + 0.16);
-    gain.gain.setValueAtTime(0.12, start);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.24);
-  });
+  sfxShieldBreak();
 }
 
 export function playKaliyaWarning(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(165, now);
-  osc.frequency.exponentialRampToValueAtTime(118, now + 0.14);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.075, now + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.2);
+  sfxKaliyaWarning();
 }
 
 export function playKaliyaSplash(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const bufferSize = Math.floor(ctx.sampleRate * 0.2);
-  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) {
-    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.32));
-  }
-  const noise = ctx.createBufferSource();
-  noise.buffer = buffer;
-
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(620, now);
-  filter.Q.setValueAtTime(1.1, now);
-
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.16, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
-
-  noise.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-  noise.start(now);
+  sfxKaliyaSplash();
 }
 
 export function playSlingshotRelease(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-
-  // Taut elastic snap + brief upward whoosh
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(160, now);
-  osc.frequency.exponentialRampToValueAtTime(420, now + 0.06);
-  osc.frequency.exponentialRampToValueAtTime(110, now + 0.16);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.16, now + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.19);
-
-  // Subtle air flick noise
-  const bufSize = Math.floor(ctx.sampleRate * 0.09);
-  const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufSize; i++) {
-    data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
-  }
-  const noise = ctx.createBufferSource();
-  noise.buffer = buffer;
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(900, now);
-  filter.frequency.exponentialRampToValueAtTime(2100, now + 0.08);
-  filter.Q.setValueAtTime(1.4, now);
-  const nGain = ctx.createGain();
-  nGain.gain.setValueAtTime(0.09, now);
-  nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
-  noise.connect(filter);
-  filter.connect(nGain);
-  nGain.connect(ctx.destination);
-  noise.start(now);
+  sfxSlingshotRelease();
 }
 
 export function playMatkaShatter(comboMult = 1): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const pitch = Math.min(1.45, 0.96 + (Math.max(1, comboMult) - 1) * 0.12);
-
-  // Crisp terracotta impact crack noise burst
-  const bufSize = Math.floor(ctx.sampleRate * 0.24);
-  const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufSize; i++) {
-    const t = i / bufSize;
-    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 1.9);
-  }
-  const noise = ctx.createBufferSource();
-  noise.buffer = buffer;
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(2400 * pitch, now);
-  filter.Q.setValueAtTime(0.85, now);
-  const nGain = ctx.createGain();
-  nGain.gain.setValueAtTime(0.24, now);
-  nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-  noise.connect(filter);
-  filter.connect(nGain);
-  nGain.connect(ctx.destination);
-  noise.start(now);
-
-  // High ceramic shard pings staggered rapidly
-  [1320, 1760, 2240, 1540].forEach((base, idx) => {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    const start = now + idx * 0.022;
-    osc.frequency.setValueAtTime(base * pitch * (0.94 + Math.random() * 0.12), start);
-    g.gain.setValueAtTime(0.0001, start);
-    g.gain.exponentialRampToValueAtTime(0.085, start + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, start + 0.12);
-    osc.connect(g);
-    g.connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.13);
-  });
-
-  // Joyful golden chime on combos >= 2
-  if (comboMult >= 2) {
-    [587.33, 880, 1174.66].forEach((f, idx) => {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'triangle';
-      const start = now + 0.03 + idx * 0.04;
-      osc.frequency.setValueAtTime(f * Math.min(1.25, 1 + (comboMult - 2) * 0.08), start);
-      g.gain.setValueAtTime(0.0001, start);
-      g.gain.exponentialRampToValueAtTime(0.09, start + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
-      osc.connect(g);
-      g.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.3);
-    });
-  }
+  sfxMatkaShatter(comboMult);
 }
 
 export function playBronzeClang(): void {
-  const ctx = ensureCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-
-  // Heavy resonant metallic bell/gong partials
-  [
-    { freq: 310, gain: 0.15, dur: 0.65 },
-    { freq: 642, gain: 0.11, dur: 0.52 },
-    { freq: 928, gain: 0.07, dur: 0.38 },
-    { freq: 1418, gain: 0.045, dur: 0.24 },
-  ].forEach(({ freq, gain: peak, dur }) => {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq, now);
-    osc.frequency.exponentialRampToValueAtTime(freq * 0.985, now + dur);
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(peak, now + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    osc.connect(g);
-    g.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
-  });
+  sfxBronzeClang();
 }
+
 

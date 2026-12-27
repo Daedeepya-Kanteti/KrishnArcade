@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Bell,
+  BellOff,
+  Gauge,
+  Play,
   RotateCcw,
+  Sparkles,
   Trophy,
   User,
   UserRoundPen,
@@ -12,6 +17,7 @@ import { BackgroundMusic } from './components/BackgroundMusic';
 import { NightSkyCanvas } from './components/NightSkyCanvas';
 import { PlayerNameModal } from './components/PlayerNameModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
+import { WardrobeModal } from './components/WardrobeModal';
 import {
   DahiHandiCardArt,
   DiyaIcon,
@@ -42,12 +48,25 @@ import {
   stopAmbientMusic,
 } from './utils/sound';
 import {
+  initSfxUnlockListeners,
+  isSfxMuted,
+  setSfxMuted as persistSfxMuted,
+  sfxModalToggle,
+} from './utils/sfx';
+import { setActiveCosmetic, type CosmeticId } from './utils/cosmetics';
+import {
   ArcadeStats,
+  countGameStars,
+  countTotalStars,
   GUEST_PLAYER_ID,
+  loadQuality,
   loadStats,
   rememberPlayerProfile,
   resetStats,
+  saveQuality,
   saveStats,
+  type GameIdKey,
+  type QualityMode,
 } from './utils/storage';
 
 type View = 'hub' | 'makhan' | 'kaliya' | 'dahi' | 'gokul' | 'matka';
@@ -56,20 +75,34 @@ export default function App() {
   const [view, setView] = useState<View>('hub');
   // Start paused/muted until the user explicitly clicks the header Music/Mute button
   const [muted, setMuted] = useState<boolean>(true);
+  const [sfxMuted, setSfxMutedState] = useState<boolean>(() => isSfxMuted());
+  const [quality, setQuality] = useState<QualityMode>(() => loadQuality());
   const [playerName, setPlayerName] = useState<string | null>(() => loadActivePlayer());
   const [isGuest, setIsGuest] = useState<boolean>(false);
   const [enteredAsGuest, setEnteredAsGuest] = useState<boolean>(false);
   const [showSwitchModal, setShowSwitchModal] = useState(false);
-  const [stats, setStats] = useState<ArcadeStats>(() => loadStats(loadActivePlayer()));
+  const [showWardrobe, setShowWardrobe] = useState(false);
+  const [stats, setStats] = useState<ArcadeStats>(() => {
+    const initial = loadStats(loadActivePlayer());
+    setActiveCosmetic(initial.equippedCosmetic);
+    return initial;
+  });
   const [leaderboard, setLeaderboard] = useState<LeaderboardStore>(() => loadLeaderboard());
   const [leaderboardTab, setLeaderboardTab] = useState<LeaderboardGameId | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
   const activeStorageKey = isGuest ? GUEST_PLAYER_ID : playerName;
   const displayName = isGuest ? 'Guest' : playerName || 'Guest';
+  const totalStars = countTotalStars(stats.levelStars);
 
-  // Ensure synth starts muted on initial mount and cleans up on unmount
+  // Sync active wardrobe cosmetic whenever player stats change
   useEffect(() => {
+    setActiveCosmetic(stats.equippedCosmetic);
+  }, [stats.equippedCosmetic]);
+
+  // Ensure synth starts muted on initial mount, unlock Web Audio SFX cleanly on first gesture
+  useEffect(() => {
+    initSfxUnlockListeners();
     setMutedState(true, false);
     return () => {
       stopAmbientMusic();
@@ -88,6 +121,24 @@ export default function App() {
       const next = !prev;
       // Do not start the built-in synth directly; BackgroundMusic manages YT vs fallback
       setMutedState(next, false);
+      return next;
+    });
+  }, []);
+
+  const toggleSfx = useCallback(() => {
+    setSfxMutedState((prev) => {
+      const next = !prev;
+      persistSfxMuted(next);
+      if (!next) playButtonTap();
+      return next;
+    });
+  }, []);
+
+  const toggleQuality = useCallback(() => {
+    playButtonTap();
+    setQuality((prev) => {
+      const next: QualityMode = prev === 'high' ? 'low' : 'high';
+      saveQuality(next);
       return next;
     });
   }, []);
@@ -156,16 +207,50 @@ export default function App() {
     [activeStorageKey, isGuest, playerName]
   );
 
+  const applyStarsAndDrops = (
+    curr: ArcadeStats,
+    game: GameIdKey,
+    levelCleared: number,
+    stars: number | undefined,
+    deltaScore: number
+  ): Pick<ArcadeStats, 'levelStars' | 'makhanDrops'> => {
+    if (levelCleared <= 0) {
+      return { levelStars: curr.levelStars, makhanDrops: curr.makhanDrops };
+    }
+    const clampedStars = Math.max(1, Math.min(3, Math.floor(stars ?? 1)));
+    const prevRecord = curr.levelStars[game] ?? {};
+    const prevStars = prevRecord[levelCleared] ?? 0;
+    const bestStars = Math.max(prevStars, clampedStars);
+    const nextLevelStars = {
+      ...curr.levelStars,
+      [game]: {
+        ...prevRecord,
+        [levelCleared]: bestStars,
+      },
+    };
+    const improvementBonus = bestStars > prevStars ? (bestStars - prevStars) * 15 : 0;
+    const scoreBonus = Math.min(40, Math.floor(Math.max(0, deltaScore) / 25));
+    const earnedDrops = 15 + clampedStars * 10 + levelCleared * 2 + improvementBonus + scoreBonus;
+    return {
+      levelStars: nextLevelStars,
+      makhanDrops: curr.makhanDrops + earnedDrops,
+    };
+  };
+
   const handleMakhanProgress = useCallback(
-    (deltaScore: number, levelReached: number, runScore: number) => {
+    (deltaScore: number, levelReached: number, runScore: number, stars?: number) => {
       updateAndRecord(
         'makhan',
-        (curr) => ({
-          ...curr,
-          festivalScore: curr.festivalScore + deltaScore,
-          makhanLevelsCleared: Math.max(curr.makhanLevelsCleared, levelReached),
-          makhanBestScore: Math.max(curr.makhanBestScore, runScore),
-        }),
+        (curr) => {
+          const rewards = applyStarsAndDrops(curr, 'makhan', levelReached, stars, deltaScore);
+          return {
+            ...curr,
+            ...rewards,
+            festivalScore: curr.festivalScore + deltaScore,
+            makhanLevelsCleared: Math.max(curr.makhanLevelsCleared, levelReached),
+            makhanBestScore: Math.max(curr.makhanBestScore, runScore),
+          };
+        },
         (next) => Math.max(next.makhanBestScore, runScore),
         (next) => Math.max(next.makhanLevelsCleared, levelReached)
       );
@@ -174,15 +259,19 @@ export default function App() {
   );
 
   const handleKaliyaResult = useCallback(
-    (deltaScore: number, runScore: number, levelCleared: number) => {
+    (deltaScore: number, runScore: number, levelCleared: number, stars?: number) => {
       updateAndRecord(
         'kaliya',
-        (curr) => ({
-          ...curr,
-          festivalScore: curr.festivalScore + deltaScore,
-          kaliyaLevelsCleared: Math.max(curr.kaliyaLevelsCleared, levelCleared),
-          kaliyaBestScore: Math.max(curr.kaliyaBestScore, runScore),
-        }),
+        (curr) => {
+          const rewards = applyStarsAndDrops(curr, 'kaliya', levelCleared, stars, deltaScore);
+          return {
+            ...curr,
+            ...rewards,
+            festivalScore: curr.festivalScore + deltaScore,
+            kaliyaLevelsCleared: Math.max(curr.kaliyaLevelsCleared, levelCleared),
+            kaliyaBestScore: Math.max(curr.kaliyaBestScore, runScore),
+          };
+        },
         (next) => Math.max(next.kaliyaBestScore, runScore),
         (next) => Math.max(next.kaliyaLevelsCleared, levelCleared)
       );
@@ -191,16 +280,26 @@ export default function App() {
   );
 
   const handleDahiResult = useCallback(
-    (deltaScore: number, tiersReached: number, runScore: number, levelCleared: number) => {
+    (
+      deltaScore: number,
+      tiersReached: number,
+      runScore: number,
+      levelCleared: number,
+      stars?: number
+    ) => {
       updateAndRecord(
         'dahi',
-        (curr) => ({
-          ...curr,
-          festivalScore: curr.festivalScore + deltaScore,
-          dahiLevelsCleared: Math.max(curr.dahiLevelsCleared, levelCleared),
-          dahiBestTiers: Math.max(curr.dahiBestTiers, tiersReached),
-          dahiBestScore: Math.max(curr.dahiBestScore, runScore),
-        }),
+        (curr) => {
+          const rewards = applyStarsAndDrops(curr, 'dahi', levelCleared, stars, deltaScore);
+          return {
+            ...curr,
+            ...rewards,
+            festivalScore: curr.festivalScore + deltaScore,
+            dahiLevelsCleared: Math.max(curr.dahiLevelsCleared, levelCleared),
+            dahiBestTiers: Math.max(curr.dahiBestTiers, tiersReached),
+            dahiBestScore: Math.max(curr.dahiBestScore, runScore),
+          };
+        },
         (next) => Math.max(next.dahiBestScore, runScore),
         (next) => Math.max(next.dahiLevelsCleared, levelCleared)
       );
@@ -227,15 +326,19 @@ export default function App() {
   );
 
   const handleGokulResult = useCallback(
-    (deltaScore: number, runScore: number, levelCleared: number) => {
+    (deltaScore: number, runScore: number, levelCleared: number, stars?: number) => {
       updateAndRecord(
         'gokul',
-        (curr) => ({
-          ...curr,
-          festivalScore: curr.festivalScore + deltaScore,
-          gokulLevelsCleared: Math.max(curr.gokulLevelsCleared, levelCleared),
-          gokulBestScore: Math.max(curr.gokulBestScore, runScore),
-        }),
+        (curr) => {
+          const rewards = applyStarsAndDrops(curr, 'gokul', levelCleared, stars, deltaScore);
+          return {
+            ...curr,
+            ...rewards,
+            festivalScore: curr.festivalScore + deltaScore,
+            gokulLevelsCleared: Math.max(curr.gokulLevelsCleared, levelCleared),
+            gokulBestScore: Math.max(curr.gokulBestScore, runScore),
+          };
+        },
         (next) => Math.max(next.gokulBestScore, runScore),
         (next) => Math.max(next.gokulLevelsCleared, levelCleared)
       );
@@ -244,20 +347,55 @@ export default function App() {
   );
 
   const handleMatkaResult = useCallback(
-    (deltaScore: number, runScore: number, levelCleared: number) => {
+    (deltaScore: number, runScore: number, levelCleared: number, stars?: number) => {
       updateAndRecord(
         'matka',
-        (curr) => ({
-          ...curr,
-          festivalScore: curr.festivalScore + deltaScore,
-          matkaLevelsCleared: Math.max(curr.matkaLevelsCleared, levelCleared),
-          matkaBestScore: Math.max(curr.matkaBestScore, runScore),
-        }),
+        (curr) => {
+          const rewards = applyStarsAndDrops(curr, 'matka', levelCleared, stars, deltaScore);
+          return {
+            ...curr,
+            ...rewards,
+            festivalScore: curr.festivalScore + deltaScore,
+            matkaLevelsCleared: Math.max(curr.matkaLevelsCleared, levelCleared),
+            matkaBestScore: Math.max(curr.matkaBestScore, runScore),
+          };
+        },
         (next) => Math.max(next.matkaBestScore, runScore),
         (next) => Math.max(next.matkaLevelsCleared, levelCleared)
       );
     },
     [updateAndRecord]
+  );
+
+  const handleUnlockCosmetic = useCallback(
+    (id: CosmeticId, cost: number) => {
+      setStats((prev) => {
+        if (prev.unlockedCosmetics.includes(id) || prev.makhanDrops < cost) return prev;
+        const next: ArcadeStats = {
+          ...prev,
+          makhanDrops: Math.max(0, prev.makhanDrops - cost),
+          unlockedCosmetics: [...prev.unlockedCosmetics, id],
+          equippedCosmetic: id,
+        };
+        setActiveCosmetic(id);
+        saveStats(next, activeStorageKey);
+        return next;
+      });
+    },
+    [activeStorageKey]
+  );
+
+  const handleEquipCosmetic = useCallback(
+    (id: CosmeticId) => {
+      setStats((prev) => {
+        if (id !== 'classic' && !prev.unlockedCosmetics.includes(id)) return prev;
+        const next: ArcadeStats = { ...prev, equippedCosmetic: id };
+        setActiveCosmetic(id);
+        saveStats(next, activeStorageKey);
+        return next;
+      });
+    },
+    [activeStorageKey]
   );
 
   const handleResetAllScores = () => {
@@ -281,6 +419,16 @@ export default function App() {
   }, []);
 
   const showWelcomeGate = !playerName && !enteredAsGuest;
+
+  // Next uncleared level shortcut for the prominent Hub "Continue" button
+  const continueOrder: Array<{ id: GameIdKey; name: string; cleared: number }> = [
+    { id: 'makhan', name: 'Makhan Chor', cleared: stats.makhanLevelsCleared },
+    { id: 'kaliya', name: 'Kaliya Dodge', cleared: stats.kaliyaLevelsCleared },
+    { id: 'dahi', name: 'Dahi Handi', cleared: stats.dahiLevelsCleared },
+    { id: 'gokul', name: 'Gokul Dash', cleared: stats.gokulLevelsCleared },
+    { id: 'matka', name: 'Matka Smash', cleared: stats.matkaLevelsCleared },
+  ];
+  const nextUncleared = continueOrder.find((g) => g.cleared < 10);
 
   return (
     <>
@@ -327,6 +475,24 @@ export default function App() {
                 </strong>
               </div>
 
+              {/* Wardrobe / Golden Makhan Drops Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  sfxModalToggle(true);
+                  setShowWardrobe(true);
+                }}
+                title="Open Bal Krishna Wardrobe"
+                className="arcade-btn arcade-btn-ghost gold-shimmer inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium text-amber-200 whitespace-nowrap shrink-0 min-h-[38px]"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                <span className="hidden sm:inline">Wardrobe</span>
+                <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/15 border border-amber-300/30 px-1.5 py-0.5 text-[11px] font-bold text-amber-200 tabular-nums">
+                  <span aria-hidden="true">🧈</span>
+                  {stats.makhanDrops}
+                </span>
+              </button>
+
               {/* Leaderboard Button */}
               <button
                 type="button"
@@ -360,6 +526,23 @@ export default function App() {
                 </button>
               </div>
 
+              {/* Graphics Quality Toggle (High / Low) */}
+              <button
+                type="button"
+                onClick={toggleQuality}
+                title={`Graphics quality: ${quality === 'high' ? 'High' : 'Low'} — click to toggle`}
+                aria-label={`Graphics quality ${quality}`}
+                className={`arcade-btn arcade-btn-ghost inline-flex h-[38px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold shrink-0 whitespace-nowrap ${
+                  quality === 'low'
+                    ? 'text-cream-muted border-white/15'
+                    : 'text-amber-200 border-amber-300/35'
+                }`}
+              >
+                <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{quality === 'high' ? 'High' : 'Low'}</span>
+              </button>
+
+              {/* Flute Music Toggle */}
               <button
                 type="button"
                 data-mute-toggle
@@ -377,6 +560,25 @@ export default function App() {
                     <Volume2 className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
                     <span className="text-xs font-semibold text-amber-200">♪ Flute</span>
                   </>
+                )}
+              </button>
+
+              {/* Independent SFX Toggle */}
+              <button
+                type="button"
+                onClick={toggleSfx}
+                aria-label={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+                title={sfxMuted ? 'SFX Off — click to enable' : 'SFX On — click to mute'}
+                className={`arcade-btn arcade-btn-ghost inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg shrink-0 ${
+                  sfxMuted
+                    ? 'text-cream-muted/55 border-white/12'
+                    : 'text-teal-200 border-teal-300/40'
+                }`}
+              >
+                {sfxMuted ? (
+                  <BellOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Bell className="h-4 w-4" aria-hidden="true" />
                 )}
               </button>
             </div>
@@ -399,6 +601,24 @@ export default function App() {
               <p className="mt-3 text-base sm:text-lg text-cream-muted leading-relaxed">
                 Playful Krishnashtami Mini-Games, Reimagined
               </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => openGame(nextUncleared ? nextUncleared.id : 'makhan')}
+                  className="arcade-btn arcade-btn-gold gold-shimmer inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold shadow-[0_10px_28px_rgba(245,158,11,0.35)] min-h-[44px]"
+                >
+                  <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                  <span>
+                    {nextUncleared
+                      ? `Continue: ${nextUncleared.name} · Lv ${nextUncleared.cleared + 1}`
+                      : 'All 50 Cleared · Play Again'}
+                  </span>
+                </button>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/25 bg-[#191038]/80 px-3.5 py-2 text-xs font-semibold text-amber-200 tabular-nums">
+                  <span className="text-amber-300">★</span>
+                  <span>{totalStars}/150 Stars</span>
+                </span>
+              </div>
               <div className="mx-auto mt-5 flex items-center justify-center gap-3" aria-hidden="true">
                 <span className="h-px w-16 bg-gradient-to-r from-transparent to-amber-300/60" />
                 <span className="h-2 w-2 rotate-45 border border-amber-300/75 bg-amber-400/30" />
@@ -431,6 +651,7 @@ export default function App() {
                   <div className="mt-5 pt-4 border-t border-amber-300/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
                       Cleared: <strong className="text-cream">{stats.makhanLevelsCleared}/10</strong>
+                      <span className="ml-2 text-amber-300">★ {countGameStars(stats.levelStars.makhan)}/30</span>
                     </span>
                     <button
                       type="button"
@@ -469,6 +690,7 @@ export default function App() {
                   <div className="mt-5 pt-4 border-t border-teal-300/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
                       Cleared: <strong className="text-cream">{stats.kaliyaLevelsCleared}/10</strong>
+                      <span className="ml-2 text-amber-300">★ {countGameStars(stats.levelStars.kaliya)}/30</span>
                     </span>
                     <button
                       type="button"
@@ -507,6 +729,7 @@ export default function App() {
                   <div className="mt-5 pt-4 border-t border-orange-400/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
                       Cleared: <strong className="text-cream">{stats.dahiLevelsCleared}/10</strong>
+                      <span className="ml-2 text-amber-300">★ {countGameStars(stats.levelStars.dahi)}/30</span>
                     </span>
                     <button
                       type="button"
@@ -545,6 +768,7 @@ export default function App() {
                   <div className="mt-5 pt-4 border-t border-sky-300/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
                       Cleared: <strong className="text-cream">{stats.gokulLevelsCleared}/10</strong>
+                      <span className="ml-2 text-amber-300">★ {countGameStars(stats.levelStars.gokul)}/30</span>
                     </span>
                     <button
                       type="button"
@@ -583,6 +807,7 @@ export default function App() {
                   <div className="mt-5 pt-4 border-t border-orange-300/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
                       Cleared: <strong className="text-cream">{stats.matkaLevelsCleared}/10</strong>
+                      <span className="ml-2 text-amber-300">★ {countGameStars(stats.levelStars.matka)}/30</span>
                     </span>
                     <button
                       type="button"
@@ -651,10 +876,15 @@ export default function App() {
 
       {view === 'makhan' && (
         <MakhanChor
+          key={`makhan-${quality}-${stats.equippedCosmetic}`}
           playerName={displayName}
           levelsCleared={stats.makhanLevelsCleared}
+          levelStars={stats.levelStars.makhan}
+          festivalScore={stats.festivalScore}
           muted={muted}
           onToggleMute={toggleMute}
+          sfxMuted={sfxMuted}
+          onToggleSfx={toggleSfx}
           onBack={() => setView('hub')}
           onSwitchPlayer={() => setShowSwitchModal(true)}
           onOpenLeaderboard={() => openLeaderboard('makhan')}
@@ -664,11 +894,16 @@ export default function App() {
 
       {view === 'kaliya' && (
         <KaliyaDodge
+          key={`kaliya-${quality}-${stats.equippedCosmetic}`}
           playerName={displayName}
           bestScore={stats.kaliyaBestScore}
           levelsCleared={stats.kaliyaLevelsCleared}
+          levelStars={stats.levelStars.kaliya}
+          festivalScore={stats.festivalScore}
           muted={muted}
           onToggleMute={toggleMute}
+          sfxMuted={sfxMuted}
+          onToggleSfx={toggleSfx}
           onBack={() => setView('hub')}
           onSwitchPlayer={() => setShowSwitchModal(true)}
           onOpenLeaderboard={() => openLeaderboard('kaliya')}
@@ -678,14 +913,19 @@ export default function App() {
 
       {view === 'dahi' && (
         <DahiHandi
+          key={`dahi-${quality}-${stats.equippedCosmetic}`}
           playerName={displayName}
           bestScore={stats.dahiBestScore}
           levelsCleared={stats.dahiLevelsCleared}
+          levelStars={stats.levelStars.dahi}
+          festivalScore={stats.festivalScore}
           hintsLeft={stats.dahiHintsLeft}
           hintUnlockedLevels={stats.dahiHintUsedLevels}
           onUseHint={handleDahiUseHint}
           muted={muted}
           onToggleMute={toggleMute}
+          sfxMuted={sfxMuted}
+          onToggleSfx={toggleSfx}
           onBack={() => setView('hub')}
           onSwitchPlayer={() => setShowSwitchModal(true)}
           onOpenLeaderboard={() => openLeaderboard('dahi')}
@@ -695,11 +935,16 @@ export default function App() {
 
       {view === 'gokul' && (
         <GokulDash
+          key={`gokul-${quality}-${stats.equippedCosmetic}`}
           playerName={displayName}
           bestScore={stats.gokulBestScore}
           levelsCleared={stats.gokulLevelsCleared}
+          levelStars={stats.levelStars.gokul}
+          festivalScore={stats.festivalScore}
           muted={muted}
           onToggleMute={toggleMute}
+          sfxMuted={sfxMuted}
+          onToggleSfx={toggleSfx}
           onBack={() => setView('hub')}
           onSwitchPlayer={() => setShowSwitchModal(true)}
           onOpenLeaderboard={() => openLeaderboard('gokul')}
@@ -709,11 +954,16 @@ export default function App() {
 
       {view === 'matka' && (
         <MatkaSmash
+          key={`matka-${quality}-${stats.equippedCosmetic}`}
           playerName={displayName}
           bestScore={stats.matkaBestScore}
           levelsCleared={stats.matkaLevelsCleared}
+          levelStars={stats.levelStars.matka}
+          festivalScore={stats.festivalScore}
           muted={muted}
           onToggleMute={toggleMute}
+          sfxMuted={sfxMuted}
+          onToggleSfx={toggleSfx}
           onBack={() => setView('hub')}
           onSwitchPlayer={() => setShowSwitchModal(true)}
           onOpenLeaderboard={() => openLeaderboard('matka')}
@@ -733,14 +983,25 @@ export default function App() {
         />
       )}
 
-          {leaderboardTab !== null && (
-            <LeaderboardModal
-              store={leaderboard}
-              currentPlayer={isGuest ? '' : displayName}
-              initialTab={leaderboardTab}
-              onClose={() => setLeaderboardTab(null)}
-            />
-          )}
+      <WardrobeModal
+        open={showWardrobe}
+        drops={stats.makhanDrops}
+        unlocked={stats.unlockedCosmetics}
+        equipped={stats.equippedCosmetic}
+        onUnlock={handleUnlockCosmetic}
+        onEquip={handleEquipCosmetic}
+        onClose={() => setShowWardrobe(false)}
+      />
+
+      {leaderboardTab !== null && (
+        <LeaderboardModal
+          store={leaderboard}
+          currentPlayer={isGuest ? '' : displayName}
+          initialTab={leaderboardTab}
+          totalStars={totalStars}
+          onClose={() => setLeaderboardTab(null)}
+        />
+      )}
         </div>
       )}
     </>

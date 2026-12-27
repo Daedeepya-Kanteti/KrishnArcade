@@ -9,6 +9,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Camera, Play, Trophy, X } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelGridEntry, LevelSelectModal } from '../components/LevelSelectModal';
+import { ControlsCheatSheet } from '../components/ControlsCheatSheet';
+import { ShareScoreButton, StarRating } from '../components/StarRating';
+import { sfxWaterRippleHop } from '../utils/sfx';
+import { countGameStars } from '../utils/storage';
 import {
   createCourtyardRenderer,
   createFloatingFireflies,
@@ -132,15 +136,20 @@ interface KaliyaDodgeProps {
   playerName: string;
   bestScore: number;
   levelsCleared: number;
+  levelStars?: Record<number, number>;
+  festivalScore?: number;
   muted: boolean;
   onToggleMute: () => void;
+  sfxMuted?: boolean;
+  onToggleSfx?: () => void;
   onBack: () => void;
   onSwitchPlayer: () => void;
   onOpenLeaderboard: () => void;
   onRecordResult: (
     deltaScore: number,
     runScore: number,
-    levelCleared: number
+    levelCleared: number,
+    stars?: number
   ) => void;
 }
 
@@ -148,8 +157,12 @@ export function KaliyaDodge({
   playerName,
   bestScore,
   levelsCleared,
+  levelStars,
+  festivalScore = 0,
   muted,
   onToggleMute,
+  sfxMuted,
+  onToggleSfx,
   onBack,
   onSwitchPlayer,
   onOpenLeaderboard,
@@ -162,6 +175,7 @@ export function KaliyaDodge({
   const [phase, setPhase] = useState<Phase>('IDLE');
   const [resultDismissed, setResultDismissed] = useState(false);
   const [score, setScore] = useState(0);
+  const [lastStars, setLastStars] = useState(1);
   const [localBest, setLocalBest] = useState(bestScore);
   const [timeLeft, setTimeLeft] = useState(KALIYA_LEVELS[0].duration);
   const [streak, setStreak] = useState(0);
@@ -524,7 +538,7 @@ export function KaliyaDodge({
       hopAnim = { fromPad: currentPad, toPad: targetIdx, elapsed: 0, duration: 0.18 };
       currentPad = targetIdx;
       krishna.rotation.y = Math.atan2(-(to.x - from.x), -(to.z - from.z));
-      playSoftStep();
+      sfxWaterRippleHop();
       spawnRipple(to.x, to.z, 0x5eead4, 0.45, 1.9, 0.48);
 
       // Collect Golden Flute Note if standing on its pad
@@ -870,7 +884,9 @@ export function KaliyaDodge({
           const p = PAD_POSITIONS[currentPad];
           spawnBurst(p.x, 1.0, p.z, 44, [0xfcd34d, 0x2dd4bf, 0xf97316, 0xfffbeb]);
           flashCallout(`SURVIVED! +${bonus}`, 'gold');
-          onRecordRef.current(bonus, scoreRef.current, currLvl.level);
+          const earnedStars = streakRef.current >= 3 ? 3 : streakRef.current >= 1 ? 2 : 1;
+          setLastStars(earnedStars);
+          onRecordRef.current(bonus, scoreRef.current, currLvl.level, earnedStars);
           const nextPhase: Phase = isFinale ? 'ALL_CLEAR' : 'LEVEL_WIN';
           phaseRef.current = nextPhase;
           setPhase(nextPhase);
@@ -1071,6 +1087,8 @@ export function KaliyaDodge({
           playerName={playerName}
           muted={muted}
           onToggleMute={onToggleMute}
+          sfxMuted={sfxMuted}
+          onToggleSfx={onToggleSfx}
           onSwitchPlayer={onSwitchPlayer}
           onOpenLeaderboard={onOpenLeaderboard}
           onOpenLevels={() => setLevelSelectOpen(true)}
@@ -1083,19 +1101,31 @@ export function KaliyaDodge({
       <div className="relative flex-1 min-h-0 touch-none select-none">
         <div ref={mountRef} className="absolute inset-0 z-0" />
 
-        {/* Reset 3D Camera button */}
-        <button
-          type="button"
-          onClick={() => {
-            playButtonTap();
-            gameApiRef.current?.resetCamera();
-          }}
-          title="Reset camera (Right/Middle/Shift+Left drag, Q·E, Scroll, or 2-finger drag)"
-          aria-label="Reset camera"
-          className="arcade-btn arcade-btn-ghost absolute top-3 right-3 z-10 flex h-9 w-9 items-center justify-center rounded-lg bg-[#0d1730]/82 text-amber-200/90 hover:text-amber-100"
-        >
-          <Camera className="h-4 w-4" aria-hidden="true" />
-        </button>
+        {/* Reset 3D Camera & Controls Cheat-Sheet */}
+        <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              playButtonTap();
+              gameApiRef.current?.resetCamera();
+            }}
+            title="Reset camera (R)"
+            aria-label="Reset camera"
+            className="arcade-btn arcade-btn-ghost flex h-8 w-8 items-center justify-center rounded-full bg-[#0d1730]/85 text-amber-200/90 hover:text-amber-100"
+          >
+            <Camera className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <ControlsCheatSheet
+            title="Kaliya Dodge"
+            hints={[
+              { keys: 'WASD / Arrows', action: 'Hop lotus pad' },
+              { keys: 'Tap / Swipe', action: 'Jump pads' },
+              { keys: 'Drag / Q·E', action: 'Orbit camera' },
+              { keys: 'Scroll / Pinch', action: 'Zoom' },
+              { keys: 'R', action: 'Reset camera' },
+            ]}
+          />
+        </div>
 
         {/* Brief red flash on serpent strike */}
         {hitFlashKey > 0 && (
@@ -1185,6 +1215,11 @@ export function KaliyaDodge({
                 ? 'Yamuna Champion!'
                 : 'River Survived!'}
             </h2>
+            {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR') && (
+              <div className="mt-2">
+                <StarRating stars={lastStars} size="lg" />
+              </div>
+            )}
             <p className="mt-1.5 text-sm text-cream-muted tabular-nums">
               {phase === 'GAME_OVER'
                 ? `Caught with ${timeLeft.toFixed(1)}s left on Level ${currentLevel.level}.`
@@ -1219,6 +1254,20 @@ export function KaliyaDodge({
                   ? 'Replay Level'
                   : 'Play Again'}
               </button>
+              {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR') && (
+                <ShareScoreButton
+                  className="w-full"
+                  payload={{
+                    playerName,
+                    gameTitle: 'Kaliya Dodge 3D',
+                    level: currentLevel.level,
+                    stars: lastStars,
+                    totalStars: Math.max(countGameStars(levelStars), lastStars),
+                    festivalScore: festivalScore || score,
+                    allClear: phase === 'ALL_CLEAR',
+                  }}
+                />
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -1241,6 +1290,7 @@ export function KaliyaDodge({
           entries={KALIYA_LEVEL_ENTRIES}
           currentLevelIdx={levelIdx}
           levelsCleared={levelsCleared}
+          levelStars={levelStars}
           onSelect={(idx) => previewLevel(idx)}
           onClose={() => setLevelSelectOpen(false)}
         />

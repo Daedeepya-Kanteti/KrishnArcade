@@ -8,6 +8,10 @@ import * as THREE from 'three';
 import { Camera, CheckCircle2, Lightbulb, Play, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelSelectModal, LevelGridEntry } from '../components/LevelSelectModal';
+import { ControlsCheatSheet } from '../components/ControlsCheatSheet';
+import { ShareScoreButton, StarRating } from '../components/StarRating';
+import { sfxPyramidTopple } from '../utils/sfx';
+import { countGameStars } from '../utils/storage';
 import { createOrbitCameraRig, OrbitCameraRig } from '../three/cameraRig';
 import {
   buildDahiCourtyard,
@@ -30,7 +34,6 @@ import {
 } from '../three/sceneUtils';
 import {
   playButtonTap,
-  playCaughtSound,
   playFluteNote,
   playHandiSmash,
   playSoftStep,
@@ -52,11 +55,15 @@ interface DahiHandiProps {
   playerName: string;
   bestScore: number;
   levelsCleared: number;
+  levelStars?: Record<number, number>;
+  festivalScore?: number;
   hintsLeft: number;
   hintUnlockedLevels: number[];
   onUseHint: (levelNumber: number) => void;
   muted: boolean;
   onToggleMute: () => void;
+  sfxMuted?: boolean;
+  onToggleSfx?: () => void;
   onBack: () => void;
   onSwitchPlayer: () => void;
   onOpenLeaderboard: () => void;
@@ -64,7 +71,8 @@ interface DahiHandiProps {
     deltaScore: number,
     tiersReached: number,
     runScore: number,
-    levelCleared: number
+    levelCleared: number,
+    stars?: number
   ) => void;
 }
 
@@ -162,11 +170,15 @@ export function DahiHandi({
   playerName,
   bestScore,
   levelsCleared,
+  levelStars,
+  festivalScore = 0,
   hintsLeft,
   hintUnlockedLevels,
   onUseHint,
   muted,
   onToggleMute,
+  sfxMuted,
+  onToggleSfx,
   onBack,
   onSwitchPlayer,
   onOpenLeaderboard,
@@ -181,6 +193,7 @@ export function DahiHandi({
   const [phase, setPhase] = useState<Phase>('SELECT');
   const [selectedId, setSelectedId] = useState<string>(PYRAMID_FORMATIONS[0].id);
   const [runScore, setRunScore] = useState<number>(0);
+  const [lastStars, setLastStars] = useState<number>(1);
   const [attempts, setAttempts] = useState<number>(0);
   const [levelSelectOpen, setLevelSelectOpen] = useState<boolean>(false);
   const [modalDismissed, setModalDismissed] = useState<boolean>(false);
@@ -197,6 +210,7 @@ export function DahiHandi({
   const phaseRef = useRef(phase);
   const runScoreRef = useRef(runScore);
   const attemptsRef = useRef(attempts);
+  const hintUnlockedRef = useRef(hintUnlockedLevels);
   const calloutSeqRef = useRef(0);
   const calloutTimerRef = useRef<number | null>(null);
 
@@ -204,6 +218,7 @@ export function DahiHandi({
   phaseRef.current = phase;
   runScoreRef.current = runScore;
   attemptsRef.current = attempts;
+  hintUnlockedRef.current = hintUnlockedLevels;
 
   const sceneApiRef = useRef<{
     loadLevel: (idx: number) => void;
@@ -543,7 +558,7 @@ export function DahiHandi({
       setPhase('TOPPLE');
       seqTimer = 0;
       shakeMag = 0.28;
-      playCaughtSound();
+      sfxPyramidTopple();
       triggerShake();
       flashCallout('TIMBERRR!', 'red');
 
@@ -692,13 +707,18 @@ export function DahiHandi({
               const bonus = Math.max(0, 150 - attemptsRef.current * 40);
               const earned = 260 + currentLevel.level * 55 + bonus;
               const nextScore = runScoreRef.current + earned;
+              const usedHintOnLevel = hintUnlockedRef.current.includes(currentLevel.level);
+              const earnedStars =
+                attemptsRef.current === 0 ? (!usedHintOnLevel ? 3 : 2) : 1;
               runScoreRef.current = nextScore;
+              setLastStars(earnedStars);
               setRunScore(nextScore);
               onRecordResult(
                 earned,
                 currentFormation.rows.length,
                 nextScore,
-                currentLevel.level
+                currentLevel.level,
+                earnedStars
               );
 
               winShown = true;
@@ -910,6 +930,8 @@ export function DahiHandi({
           playerName={playerName}
           muted={muted}
           onToggleMute={onToggleMute}
+          sfxMuted={sfxMuted}
+          onToggleSfx={onToggleSfx}
           onSwitchPlayer={onSwitchPlayer}
           onOpenLeaderboard={onOpenLeaderboard}
           onOpenLevels={() => setLevelSelectOpen(true)}
@@ -921,19 +943,32 @@ export function DahiHandi({
       <div className="relative flex-1 min-h-0 touch-none select-none">
         <div ref={mountRef} className="absolute inset-0 z-0" />
 
-        {/* Reset Camera corner button */}
-        <button
-          type="button"
-          onClick={() => {
-            playButtonTap();
-            sceneApiRef.current?.resetCamera();
-          }}
-          title="Reset camera (Right/Middle/Shift+Left drag, Q·E, Scroll, or 2-finger drag)"
-          aria-label="Reset camera"
-          className="arcade-btn arcade-btn-ghost absolute top-3 right-3 z-10 flex h-9 w-9 items-center justify-center rounded-lg bg-[#160f32]/84 text-amber-200/90 hover:text-amber-100"
-        >
-          <Camera className="h-4 w-4" aria-hidden="true" />
-        </button>
+        {/* Reset Camera & Controls Cheat-Sheet */}
+        <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              playButtonTap();
+              sceneApiRef.current?.resetCamera();
+            }}
+            title="Reset camera (R)"
+            aria-label="Reset camera"
+            className="arcade-btn arcade-btn-ghost flex h-8 w-8 items-center justify-center rounded-full bg-[#160f32]/85 text-amber-200/90 hover:text-amber-100"
+          >
+            <Camera className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <ControlsCheatSheet
+            title="Dahi Handi"
+            hints={[
+              { keys: 'Click Card', action: 'Select pyramid' },
+              { keys: 'Build & Climb', action: 'Test formation' },
+              { keys: 'Lightbulb', action: 'Shared 3 hints' },
+              { keys: 'Drag / Q·E', action: 'Orbit camera' },
+              { keys: 'Scroll / Pinch', action: 'Zoom' },
+              { keys: 'R', action: 'Reset camera' },
+            ]}
+          />
+        </div>
 
         {/* Level Description & Shared 3-Hint Card */}
         <div className="pointer-events-auto absolute top-3 left-3 z-10 max-w-[min(80vw,460px)] rounded-xl border border-amber-300/30 bg-[#150e2e]/90 px-3.5 py-2 shadow-xl">
@@ -1127,6 +1162,9 @@ export function DahiHandi({
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-amber-200">
                 {phase === 'ALL_CLEAR' ? 'Royal Handi Champion!' : 'Handi Smashed!'}
               </h2>
+              <div className="mt-2">
+                <StarRating stars={lastStars} size="lg" />
+              </div>
               <p className="mt-1.5 text-sm text-cream-muted">
                 {phase === 'ALL_CLEAR'
                   ? `Baby Krishna conquered all 10 human pyramids with ${playerName}!`
@@ -1179,6 +1217,19 @@ export function DahiHandi({
                   <span>Replay Level</span>
                 </button>
 
+                <ShareScoreButton
+                  className="w-full"
+                  payload={{
+                    playerName,
+                    gameTitle: 'Dahi Handi 3D',
+                    level: currentLevel.level,
+                    stars: lastStars,
+                    totalStars: Math.max(countGameStars(levelStars), lastStars),
+                    festivalScore: festivalScore || runScore,
+                    allClear: phase === 'ALL_CLEAR',
+                  }}
+                />
+
                 <button
                   type="button"
                   onClick={() => {
@@ -1203,6 +1254,7 @@ export function DahiHandi({
           entries={DAHI_LEVEL_ENTRIES}
           currentLevelIdx={levelIdx}
           levelsCleared={levelsCleared}
+          levelStars={levelStars}
           onSelect={(idx) => {
             setLevelSelectOpen(false);
             goToLevel(idx, false);

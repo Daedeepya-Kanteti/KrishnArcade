@@ -5,9 +5,14 @@
 import * as THREE from 'three';
 import { createArticulatedCharacter, createBalKrishnaRig } from './humanCharacter';
 import { getSurfaceTextures } from './pbrMaterials';
+import { getActiveCosmetic } from '../utils/cosmetics';
 
 export function createKrishnaModel(): THREE.Group {
-  const rig = createBalKrishnaRig({ scale: 0.92, faceNegZ: true });
+  const rig = createBalKrishnaRig({
+    scale: 0.92,
+    faceNegZ: true,
+    cosmetic: getActiveCosmetic(),
+  });
   rig.root.userData.rig = rig;
   return rig.root;
 }

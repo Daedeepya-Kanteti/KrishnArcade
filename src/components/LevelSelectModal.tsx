@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { Check, Lock, X } from 'lucide-react';
 import { playButtonTap } from '../utils/sound';
+import { StarRating } from './StarRating';
 
 export interface LevelGridEntry {
   level: number;
@@ -15,6 +16,7 @@ interface LevelSelectModalProps {
   entries: LevelGridEntry[];
   currentLevelIdx: number;
   levelsCleared: number;
+  levelStars?: Record<number, number>;
   onSelect: (idx: number) => void;
   onClose: () => void;
 }
@@ -24,6 +26,7 @@ export function LevelSelectModal({
   entries,
   currentLevelIdx,
   levelsCleared,
+  levelStars,
   onSelect,
   onClose,
 }: LevelSelectModalProps) {
@@ -118,7 +121,12 @@ export function LevelSelectModal({
                 <span className="mt-1.5 text-[11px] font-medium leading-snug text-balance break-words w-full">
                   {isUnlocked ? entry.title : 'Locked'}
                 </span>
-                <span className="mt-1 text-[10px] text-cream-muted tabular-nums leading-none">
+                {isUnlocked && (
+                  <div className="mt-1">
+                    <StarRating stars={levelStars?.[entry.level] ?? (isCleared ? 1 : 0)} size="xs" />
+                  </div>
+                )}
+                <span className="mt-0.5 text-[10px] text-cream-muted tabular-nums leading-none">
                   {entry.meta}
                 </span>
               </button>

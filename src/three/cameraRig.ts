@@ -153,6 +153,11 @@ export function createOrbitCameraRig(
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     const k = e.key.toLowerCase();
     if (k === 'q' || k === 'e') keysHeld.add(k);
+    if (k === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      targetTheta = defTheta;
+      targetPhi = defPhi;
+      targetRadius = defRadius;
+    }
   };
   const onKeyUp = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();

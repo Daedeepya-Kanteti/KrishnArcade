@@ -1,9 +1,56 @@
 import { normalizePlayerId } from './leaderboard';
+import { isValidCosmeticId, type CosmeticId } from './cosmetics';
 
 // Local persistence helper for KrishnArcade scores and progress.
 
 const STORAGE_KEY = 'krishnarcade_stats_v1';
 const PLAYER_STATS_KEY = 'krishnarcade_player_stats_v2';
+const QUALITY_KEY = 'krishnarcade_quality_v1';
+
+export type GameIdKey = 'makhan' | 'kaliya' | 'dahi' | 'gokul' | 'matka';
+export type QualityMode = 'high' | 'low';
+
+export interface LevelStarsMap {
+  makhan: Record<number, number>;
+  kaliya: Record<number, number>;
+  dahi: Record<number, number>;
+  gokul: Record<number, number>;
+  matka: Record<number, number>;
+}
+
+let qualityCache: QualityMode | null = null;
+
+export function loadQuality(): QualityMode {
+  if (qualityCache) return qualityCache;
+  try {
+    if (typeof window !== 'undefined') {
+      const raw = window.localStorage.getItem(QUALITY_KEY);
+      if (raw === 'low' || raw === 'high') {
+        qualityCache = raw;
+        return raw;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  qualityCache = 'high';
+  return 'high';
+}
+
+export function saveQuality(mode: QualityMode): void {
+  qualityCache = mode === 'low' ? 'low' : 'high';
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(QUALITY_KEY, qualityCache);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function isLowQuality(): boolean {
+  return loadQuality() === 'low';
+}
 
 export interface ArcadeStats {
   festivalScore: number;
@@ -20,6 +67,14 @@ export interface ArcadeStats {
   gokulBestScore: number;
   matkaLevelsCleared: number;
   matkaBestScore: number;
+  makhanDrops: number;
+  unlockedCosmetics: CosmeticId[];
+  equippedCosmetic: CosmeticId;
+  levelStars: LevelStarsMap;
+}
+
+function emptyStarsMap(): LevelStarsMap {
+  return { makhan: {}, kaliya: {}, dahi: {}, gokul: {}, matka: {} };
 }
 
 const DEFAULT_STATS: ArcadeStats = {
@@ -37,6 +92,10 @@ const DEFAULT_STATS: ArcadeStats = {
   gokulBestScore: 0,
   matkaLevelsCleared: 0,
   matkaBestScore: 0,
+  makhanDrops: 0,
+  unlockedCosmetics: ['classic'],
+  equippedCosmetic: 'classic',
+  levelStars: emptyStarsMap(),
 };
 
 function clampLevel(val: unknown): number {
@@ -64,8 +123,70 @@ function sanitizeHintLevels(val: unknown): number[] {
   return Array.from(unique).sort((a, b) => a - b);
 }
 
+function sanitizeStarRecord(val: unknown): Record<number, number> {
+  if (!isPlainObject(val)) return {};
+  const out: Record<number, number> = {};
+  Object.entries(val).forEach(([k, v]) => {
+    const lvl = Number(k);
+    const stars = Number(v);
+    if (Number.isInteger(lvl) && lvl >= 1 && lvl <= 10 && Number.isFinite(stars) && stars >= 1) {
+      out[lvl] = Math.max(1, Math.min(3, Math.floor(stars)));
+    }
+  });
+  return out;
+}
+
+function sanitizeLevelStars(val: unknown): LevelStarsMap {
+  if (!isPlainObject(val)) return emptyStarsMap();
+  return {
+    makhan: sanitizeStarRecord(val.makhan),
+    kaliya: sanitizeStarRecord(val.kaliya),
+    dahi: sanitizeStarRecord(val.dahi),
+    gokul: sanitizeStarRecord(val.gokul),
+    matka: sanitizeStarRecord(val.matka),
+  };
+}
+
+function sanitizeCosmetics(val: unknown): CosmeticId[] {
+  const set = new Set<CosmeticId>(['classic']);
+  if (Array.isArray(val)) {
+    val.forEach((item) => {
+      if (isValidCosmeticId(item)) set.add(item);
+    });
+  }
+  return Array.from(set);
+}
+
+export function countGameStars(record: Record<number, number> | undefined): number {
+  if (!record) return 0;
+  return Object.values(record).reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
+}
+
+export function countTotalStars(levelStars: LevelStarsMap | undefined): number {
+  if (!levelStars) return 0;
+  return (
+    countGameStars(levelStars.makhan) +
+    countGameStars(levelStars.kaliya) +
+    countGameStars(levelStars.dahi) +
+    countGameStars(levelStars.gokul) +
+    countGameStars(levelStars.matka)
+  );
+}
+
 function sanitizeStats(parsed: Partial<ArcadeStats> | null | undefined): ArcadeStats {
-  if (!parsed) return { ...DEFAULT_STATS, dahiHintUsedLevels: [] };
+  if (!parsed) {
+    return {
+      ...DEFAULT_STATS,
+      dahiHintUsedLevels: [],
+      unlockedCosmetics: ['classic'],
+      levelStars: emptyStarsMap(),
+    };
+  }
+  const unlockedCosmetics = sanitizeCosmetics(parsed.unlockedCosmetics);
+  const equippedCosmetic: CosmeticId =
+    isValidCosmeticId(parsed.equippedCosmetic) && unlockedCosmetics.includes(parsed.equippedCosmetic)
+      ? parsed.equippedCosmetic
+      : 'classic';
   return {
     festivalScore: Number.isFinite(parsed.festivalScore) ? Number(parsed.festivalScore) : 0,
     makhanLevelsCleared: clampLevel(parsed.makhanLevelsCleared),
@@ -81,6 +202,13 @@ function sanitizeStats(parsed: Partial<ArcadeStats> | null | undefined): ArcadeS
     gokulBestScore: Number.isFinite(parsed.gokulBestScore) ? Number(parsed.gokulBestScore) : 0,
     matkaLevelsCleared: clampLevel(parsed.matkaLevelsCleared),
     matkaBestScore: Number.isFinite(parsed.matkaBestScore) ? Number(parsed.matkaBestScore) : 0,
+    makhanDrops:
+      Number.isFinite(parsed.makhanDrops) && Number(parsed.makhanDrops) >= 0
+        ? Math.floor(Number(parsed.makhanDrops))
+        : 0,
+    unlockedCosmetics,
+    equippedCosmetic,
+    levelStars: sanitizeLevelStars(parsed.levelStars),
   };
 }
 

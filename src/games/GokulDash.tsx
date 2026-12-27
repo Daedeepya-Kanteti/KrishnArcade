@@ -17,6 +17,9 @@ import {
 } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelGridEntry, LevelSelectModal } from '../components/LevelSelectModal';
+import { ControlsCheatSheet } from '../components/ControlsCheatSheet';
+import { ShareScoreButton, StarRating } from '../components/StarRating';
+import { countGameStars } from '../utils/storage';
 import {
   createCourtyardRenderer,
   createFloatingFireflies,
@@ -170,15 +173,20 @@ interface GokulDashProps {
   playerName: string;
   bestScore: number;
   levelsCleared: number;
+  levelStars?: Record<number, number>;
+  festivalScore?: number;
   muted: boolean;
   onToggleMute: () => void;
+  sfxMuted?: boolean;
+  onToggleSfx?: () => void;
   onBack: () => void;
   onSwitchPlayer: () => void;
   onOpenLeaderboard: () => void;
   onRecordResult: (
     deltaScore: number,
     runScore: number,
-    levelCleared: number
+    levelCleared: number,
+    stars?: number
   ) => void;
 }
 
@@ -186,8 +194,12 @@ export function GokulDash({
   playerName,
   bestScore,
   levelsCleared,
+  levelStars,
+  festivalScore = 0,
   muted,
   onToggleMute,
+  sfxMuted,
+  onToggleSfx,
   onBack,
   onSwitchPlayer,
   onOpenLeaderboard,
@@ -204,6 +216,7 @@ export function GokulDash({
     setResultDismissed(false);
   }, [phase, levelIdx]);
   const [score, setScore] = useState<number>(0);
+  const [lastStars, setLastStars] = useState<number>(1);
   const [localBest, setLocalBest] = useState<number>(bestScore);
   const [potsCollected, setPotsCollected] = useState<number>(0);
   const [streak, setStreak] = useState<number>(0);
@@ -1020,7 +1033,19 @@ export function GokulDash({
               if (!shieldJustTriggered) {
                 flashCallout(`LEVEL ${currLvl.level} CLEAR! +${clearBonus}`, 'gold');
               }
-              onRecordRef.current(earned + clearBonus, scoreRef.current, currLvl.level);
+              const earnedStars =
+                shieldRef.current && streakRef.current >= 5
+                  ? 3
+                  : shieldRef.current || streakRef.current >= 4
+                  ? 2
+                  : 1;
+              setLastStars(earnedStars);
+              onRecordRef.current(
+                earned + clearBonus,
+                scoreRef.current,
+                currLvl.level,
+                earnedStars
+              );
               const nextPhase: Phase = isFinale ? 'ALL_CLEAR' : 'LEVEL_WIN';
               phaseRef.current = nextPhase;
               setPhase(nextPhase);
@@ -1225,6 +1250,8 @@ export function GokulDash({
           playerName={playerName}
           muted={muted}
           onToggleMute={onToggleMute}
+          sfxMuted={sfxMuted}
+          onToggleSfx={onToggleSfx}
           onSwitchPlayer={onSwitchPlayer}
           onOpenLeaderboard={onOpenLeaderboard}
           onOpenLevels={() => setLevelSelectOpen(true)}
@@ -1235,6 +1262,19 @@ export function GokulDash({
       {/* Unobstructed 3D Runner Viewport */}
       <div className="relative flex-1 min-h-0 touch-none select-none">
         <div ref={mountRef} className="absolute inset-0 z-0" />
+
+        {/* Controls Cheat-Sheet */}
+        <div className="absolute top-3 right-3 z-20">
+          <ControlsCheatSheet
+            title="Gokul Dash"
+            hints={[
+              { keys: 'A/D · Arrows', action: 'Switch lanes' },
+              { keys: 'Swipe L/R', action: 'Switch lanes' },
+              { keys: 'Space / W / ↑', action: 'Jump obstacles' },
+              { keys: 'Swipe Up', action: 'Jump obstacles' },
+            ]}
+          />
+        </div>
 
         {/* Subtle Level Progress Line */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 bg-white/10">
@@ -1390,6 +1430,11 @@ export function GokulDash({
                 ? 'Gokul Champion!'
                 : 'Dash Complete!'}
             </h2>
+            {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR') && (
+              <div className="mt-2">
+                <StarRating stars={lastStars} size="lg" />
+              </div>
+            )}
             <p className="mt-1.5 text-sm text-cream-muted tabular-nums">
               {phase === 'GAME_OVER'
                 ? `${crashReason} Collected ${potsCollected}/${currentLevel.targetPots} pots.`
@@ -1420,6 +1465,20 @@ export function GokulDash({
               >
                 {phase === 'LEVEL_WIN' ? 'Replay Level' : 'Play Again'}
               </button>
+              {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR') && (
+                <ShareScoreButton
+                  className="w-full"
+                  payload={{
+                    playerName,
+                    gameTitle: 'Gokul Dash 3D',
+                    level: currentLevel.level,
+                    stars: lastStars,
+                    totalStars: Math.max(countGameStars(levelStars), lastStars),
+                    festivalScore: festivalScore || score,
+                    allClear: phase === 'ALL_CLEAR',
+                  }}
+                />
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -1442,6 +1501,7 @@ export function GokulDash({
           entries={DASH_LEVEL_ENTRIES}
           currentLevelIdx={levelIdx}
           levelsCleared={levelsCleared}
+          levelStars={levelStars}
           onSelect={(idx) => previewLevel(idx)}
           onClose={() => setLevelSelectOpen(false)}
         />
