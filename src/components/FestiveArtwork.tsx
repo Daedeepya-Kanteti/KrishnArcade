@@ -45,24 +45,6 @@ export function DiyaIcon({ className = 'w-6 h-6' }: { className?: string }) {
   );
 }
 
-export function BansuriIcon({ className = 'w-8 h-8' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
-      <g transform="rotate(-24 32 32)">
-        <rect x="6" y="27" width="52" height="10" rx="5" fill="#D97706" />
-        <rect x="6" y="27" width="52" height="4" rx="2" fill="#FCD34D" fillOpacity="0.6" />
-        <rect x="13" y="26.5" width="3" height="11" rx="1" fill="#0D9488" />
-        <rect x="46" y="26.5" width="3" height="11" rx="1" fill="#EA580C" />
-        <circle cx="22" cy="32" r="1.6" fill="#451A03" />
-        <circle cx="28" cy="32" r="1.6" fill="#451A03" />
-        <circle cx="34" cy="32" r="1.6" fill="#451A03" />
-        <circle cx="40" cy="32" r="1.6" fill="#451A03" />
-        <path d="M56 32L61 36M56 32L61 29" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" />
-      </g>
-    </svg>
-  );
-}
-
 export function MakhanPotIcon({ className = 'w-10 h-10' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
@@ -357,37 +339,44 @@ export function MakhanCardArt() {
   );
 }
 
-export function BansuriCardArt() {
+export function KaliyaCardArt() {
   return (
     <svg viewBox="0 0 320 180" fill="none" className="w-full h-full" aria-hidden="true">
-      <rect width="320" height="180" fill="url(#bnBg)" />
-      <circle cx="160" cy="90" r="68" stroke="#FCD34D" strokeOpacity="0.18" strokeDasharray="4 6" />
-      <circle cx="160" cy="90" r="52" stroke="#2DD4BF" strokeOpacity="0.22" />
-      {/* 5 lotus petals */}
-      {[0, 72, 144, 216, 288].map((angle, i) => {
-        const fills = ['#F59E0B', '#0D9488', '#EA580C', '#DB2777', '#6366F1'];
-        return (
-          <g key={angle} transform={`rotate(${angle} 160 90)`}>
-            <path
-              d="M160 22C177 44 176 66 160 76C144 66 143 44 160 22Z"
-              fill={fills[i]}
-              fillOpacity="0.82"
-              stroke="#FDF6E3"
-              strokeOpacity="0.5"
-              strokeWidth="1.2"
-            />
-          </g>
-        );
-      })}
-      {/* Center glowing core */}
-      <circle cx="160" cy="90" r="24" fill="#1E1442" stroke="#F59E0B" strokeWidth="2" />
-      <g transform="translate(136 66)">
-        <BansuriIcon className="w-12 h-12" />
+      <rect width="320" height="180" fill="url(#kdBg)" />
+      {/* Dark river water ripples */}
+      <ellipse cx="160" cy="136" rx="118" ry="30" stroke="#2DD4BF" strokeOpacity="0.24" strokeWidth="1.5" />
+      <ellipse cx="160" cy="136" rx="76" ry="20" stroke="#F97316" strokeOpacity="0.48" strokeWidth="2" />
+      {/* Kaliya cobra hood rising behind arena */}
+      <path
+        d="M124 98C118 68 134 38 160 36C186 38 202 68 196 98L178 106H142L124 98Z"
+        fill="#134E4A"
+        stroke="#2DD4BF"
+        strokeOpacity="0.45"
+        strokeWidth="1.5"
+      />
+      {/* Crimson spectacle hood rings */}
+      <circle cx="144" cy="66" r="7" stroke="#EF4444" strokeWidth="2" fill="none" />
+      <circle cx="176" cy="66" r="7" stroke="#EF4444" strokeWidth="2" fill="none" />
+      {/* Glowing amber serpent eyes */}
+      <circle cx="151" cy="76" r="3.4" fill="#FBBF24" />
+      <circle cx="169" cy="76" r="3.4" fill="#FBBF24" />
+      {/* Forked crimson tongue */}
+      <path d="M160 88V98L156 103M160 98L164 103" stroke="#EF4444" strokeWidth="1.8" strokeLinecap="round" />
+      {/* Floating glowing lotus pads */}
+      <ellipse cx="96" cy="132" rx="26" ry="9" fill="#15803D" stroke="#F472B6" strokeWidth="2" />
+      <ellipse cx="224" cy="132" rx="26" ry="9" fill="#15803D" stroke="#F472B6" strokeWidth="2" />
+      <ellipse cx="160" cy="140" rx="30" ry="11" fill="#0F766E" stroke="#FCD34D" strokeWidth="2.4" />
+      {/* Red/amber telegraph strike ring on left pad */}
+      <ellipse cx="96" cy="132" rx="34" ry="12" stroke="#EF4444" strokeWidth="2" strokeDasharray="5 4" opacity="0.88" />
+      {/* Little Krishna leaping safely on center lotus */}
+      <g transform="translate(132 82) scale(0.86)">
+        <KrishnaIcon className="w-16 h-16" />
       </g>
       <defs>
-        <linearGradient id="bnBg" x1="0" y1="0" x2="320" y2="180" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#122B3B" />
-          <stop offset="1" stopColor="#1A1138" />
+        <linearGradient id="kdBg" x1="0" y1="0" x2="320" y2="180" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#081632" />
+          <stop offset="0.6" stopColor="#0D2545" />
+          <stop offset="1" stopColor="#09132B" />
         </linearGradient>
       </defs>
     </svg>

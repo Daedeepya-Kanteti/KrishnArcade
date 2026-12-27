@@ -9,9 +9,8 @@ export interface ArcadeStats {
   festivalScore: number;
   makhanLevelsCleared: number;
   makhanBestScore: number;
-  bansuriLevelsCleared: number;
-  bansuriBestScore: number;
-  bansuriBestStreak: number;
+  kaliyaLevelsCleared: number;
+  kaliyaBestScore: number;
   dahiLevelsCleared: number;
   dahiBestTiers: number;
   dahiBestScore: number;
@@ -23,9 +22,8 @@ const DEFAULT_STATS: ArcadeStats = {
   festivalScore: 0,
   makhanLevelsCleared: 0,
   makhanBestScore: 0,
-  bansuriLevelsCleared: 0,
-  bansuriBestScore: 0,
-  bansuriBestStreak: 0,
+  kaliyaLevelsCleared: 0,
+  kaliyaBestScore: 0,
   dahiLevelsCleared: 0,
   dahiBestTiers: 0,
   dahiBestScore: 0,
@@ -45,9 +43,8 @@ function sanitizeStats(parsed: Partial<ArcadeStats> | null | undefined): ArcadeS
     festivalScore: Number.isFinite(parsed.festivalScore) ? Number(parsed.festivalScore) : 0,
     makhanLevelsCleared: clampLevel(parsed.makhanLevelsCleared),
     makhanBestScore: Number.isFinite(parsed.makhanBestScore) ? Number(parsed.makhanBestScore) : 0,
-    bansuriLevelsCleared: clampLevel(parsed.bansuriLevelsCleared),
-    bansuriBestScore: Number.isFinite(parsed.bansuriBestScore) ? Number(parsed.bansuriBestScore) : 0,
-    bansuriBestStreak: Number.isFinite(parsed.bansuriBestStreak) ? Number(parsed.bansuriBestStreak) : 0,
+    kaliyaLevelsCleared: clampLevel(parsed.kaliyaLevelsCleared),
+    kaliyaBestScore: Number.isFinite(parsed.kaliyaBestScore) ? Number(parsed.kaliyaBestScore) : 0,
     dahiLevelsCleared: clampLevel(parsed.dahiLevelsCleared),
     dahiBestTiers: Number.isFinite(parsed.dahiBestTiers) ? Number(parsed.dahiBestTiers) : 0,
     dahiBestScore: Number.isFinite(parsed.dahiBestScore) ? Number(parsed.dahiBestScore) : 0,

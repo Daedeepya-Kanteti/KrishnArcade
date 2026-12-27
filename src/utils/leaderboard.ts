@@ -2,7 +2,7 @@
 // Structured with clean async-ready methods so it can later be swapped to
 // Firebase Firestore or Supabase without changing any game component.
 
-export type LeaderboardGameId = 'festival' | 'makhan' | 'bansuri' | 'dahi' | 'gokul';
+export type LeaderboardGameId = 'festival' | 'makhan' | 'kaliya' | 'dahi' | 'gokul';
 
 export interface LeaderboardEntry {
   playerId: string; // normalized lowercase key for matching current player
@@ -16,7 +16,7 @@ export interface LeaderboardEntry {
 export interface LeaderboardStore {
   festival: LeaderboardEntry[];
   makhan: LeaderboardEntry[];
-  bansuri: LeaderboardEntry[];
+  kaliya: LeaderboardEntry[];
   dahi: LeaderboardEntry[];
   gokul: LeaderboardEntry[];
 }
@@ -87,11 +87,11 @@ function buildSeedStore(): LeaderboardStore {
       { playerId: 'meera', username: 'Meera', score: 1380, highestLevel: 5, updatedAt: now - h * 28, isDemo: true },
       { playerId: 'devansh', username: 'Devansh', score: 740, highestLevel: 3, updatedAt: now - h * 42, isDemo: true },
     ],
-    bansuri: [
-      { playerId: 'meera', username: 'Meera', score: 1920, highestLevel: 8, updatedAt: now - h * 8, isDemo: true },
-      { playerId: 'radhika', username: 'Radhika', score: 1650, highestLevel: 7, updatedAt: now - h * 18, isDemo: true },
-      { playerId: 'aarav', username: 'Aarav', score: 1180, highestLevel: 5, updatedAt: now - h * 30, isDemo: true },
-      { playerId: 'devansh', username: 'Devansh', score: 620, highestLevel: 3, updatedAt: now - h * 45, isDemo: true },
+    kaliya: [
+      { playerId: 'meera', username: 'Meera', score: 2180, highestLevel: 8, updatedAt: now - h * 7, isDemo: true },
+      { playerId: 'radhika', username: 'Radhika', score: 1840, highestLevel: 7, updatedAt: now - h * 15, isDemo: true },
+      { playerId: 'aarav', username: 'Aarav', score: 1320, highestLevel: 5, updatedAt: now - h * 26, isDemo: true },
+      { playerId: 'devansh', username: 'Devansh', score: 780, highestLevel: 3, updatedAt: now - h * 41, isDemo: true },
     ],
     dahi: [
       { playerId: 'aarav', username: 'Aarav', score: 2340, highestLevel: 8, updatedAt: now - h * 6, isDemo: true },
@@ -135,7 +135,7 @@ export function loadLeaderboard(): LeaderboardStore {
     return {
       festival: sortEntries(isValidEntryArray(parsed.festival) ? parsed.festival : seed.festival),
       makhan: sortEntries(isValidEntryArray(parsed.makhan) ? parsed.makhan : seed.makhan),
-      bansuri: sortEntries(isValidEntryArray(parsed.bansuri) ? parsed.bansuri : seed.bansuri),
+      kaliya: sortEntries(isValidEntryArray(parsed.kaliya) ? parsed.kaliya : seed.kaliya),
       dahi: sortEntries(isValidEntryArray(parsed.dahi) ? parsed.dahi : seed.dahi),
       gokul: sortEntries(isValidEntryArray(parsed.gokul) ? parsed.gokul : seed.gokul),
     };
@@ -219,7 +219,7 @@ export function clearPlayerFromLeaderboard(username: string): LeaderboardStore {
   const next: LeaderboardStore = {
     festival: strip(store.festival).length ? strip(store.festival) : seed.festival,
     makhan: strip(store.makhan).length ? strip(store.makhan) : seed.makhan,
-    bansuri: strip(store.bansuri).length ? strip(store.bansuri) : seed.bansuri,
+    kaliya: strip(store.kaliya).length ? strip(store.kaliya) : seed.kaliya,
     dahi: strip(store.dahi).length ? strip(store.dahi) : seed.dahi,
     gokul: strip(store.gokul).length ? strip(store.gokul) : seed.gokul,
   };

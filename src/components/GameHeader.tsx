@@ -21,6 +21,7 @@ interface GameHeaderProps {
   onOpenLeaderboard?: () => void;
   onSwitchPlayer?: () => void;
   compact?: boolean;
+  progress?: number; // optional 0..1 slim progress bar inside the top bar
 }
 
 export function GameHeader({
@@ -38,6 +39,7 @@ export function GameHeader({
   onOpenLeaderboard,
   onSwitchPlayer,
   compact = true,
+  progress,
 }: GameHeaderProps) {
   if (compact) {
     return (
@@ -160,6 +162,17 @@ export function GameHeader({
             </button>
           </div>
         </div>
+        {typeof progress === 'number' && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-white/10 overflow-hidden"
+          >
+            <div
+              className="h-full bg-gradient-to-r from-teal-300 via-amber-300 to-orange-400 transition-all duration-100"
+              style={{ width: `${Math.max(0, Math.min(100, progress * 100))}%` }}
+            />
+          </div>
+        )}
       </header>
     );
   }

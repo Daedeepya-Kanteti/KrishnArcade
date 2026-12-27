@@ -13,15 +13,15 @@ import { NightSkyCanvas } from './components/NightSkyCanvas';
 import { PlayerNameModal } from './components/PlayerNameModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import {
-  BansuriCardArt,
   DahiHandiCardArt,
   DiyaIcon,
   GokulDashCardArt,
+  KaliyaCardArt,
   MakhanCardArt,
   PeacockFeatherIcon,
 } from './components/FestiveArtwork';
 import { MakhanChor } from './games/MakhanChor';
-import { BansuriEcho } from './games/BansuriEcho';
+import { KaliyaDodge } from './games/KaliyaDodge';
 import { DahiHandi } from './games/DahiHandi';
 import { GokulDash } from './games/GokulDash';
 import {
@@ -40,7 +40,7 @@ import {
 } from './utils/sound';
 import { ArcadeStats, loadStats, resetStats, saveStats } from './utils/storage';
 
-type View = 'hub' | 'makhan' | 'bansuri' | 'dahi' | 'gokul';
+type View = 'hub' | 'makhan' | 'kaliya' | 'dahi' | 'gokul';
 
 export default function App() {
   const [view, setView] = useState<View>('hub');
@@ -91,7 +91,7 @@ export default function App() {
         if (playerName) {
           const totalCleared =
             next.makhanLevelsCleared +
-            next.bansuriLevelsCleared +
+            next.kaliyaLevelsCleared +
             next.dahiLevelsCleared +
             next.gokulLevelsCleared;
           const updatedBoard = recordLeaderboardScore({
@@ -127,19 +127,18 @@ export default function App() {
     [updateAndRecord]
   );
 
-  const handleBansuriRound = useCallback(
-    (deltaScore: number, streak: number, levelCleared: number, runScore: number) => {
+  const handleKaliyaResult = useCallback(
+    (deltaScore: number, runScore: number, levelCleared: number) => {
       updateAndRecord(
-        'bansuri',
+        'kaliya',
         (curr) => ({
           ...curr,
           festivalScore: curr.festivalScore + deltaScore,
-          bansuriLevelsCleared: Math.max(curr.bansuriLevelsCleared, levelCleared),
-          bansuriBestScore: Math.max(curr.bansuriBestScore, runScore),
-          bansuriBestStreak: Math.max(curr.bansuriBestStreak, streak),
+          kaliyaLevelsCleared: Math.max(curr.kaliyaLevelsCleared, levelCleared),
+          kaliyaBestScore: Math.max(curr.kaliyaBestScore, runScore),
         }),
-        (next) => Math.max(next.bansuriBestScore, runScore),
-        (next) => Math.max(next.bansuriLevelsCleared, levelCleared)
+        (next) => Math.max(next.kaliyaBestScore, runScore),
+        (next) => Math.max(next.kaliyaLevelsCleared, levelCleared)
       );
     },
     [updateAndRecord]
@@ -361,35 +360,35 @@ export default function App() {
                 </div>
               </article>
 
-              {/* Card 2: Bansuri Echo */}
+              {/* Card 2: Kaliya Dodge 3D */}
               <article
-                onClick={() => openGame('bansuri')}
+                onClick={() => openGame('kaliya')}
                 className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-teal-300/25 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1.5 hover:border-teal-300/60 hover:shadow-[0_22px_48px_rgba(45,212,191,0.18)] active:scale-[0.985]"
               >
-                <div className="aspect-[16/9] w-full overflow-hidden border-b border-teal-300/20 bg-[#122b3b]">
+                <div className="aspect-[16/9] w-full overflow-hidden border-b border-teal-300/20 bg-[#081632]">
                   <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
-                    <BansuriCardArt />
+                    <KaliyaCardArt />
                   </div>
                 </div>
                 <div className="p-5 sm:p-6 flex flex-col flex-1">
                   <div className="text-xs font-medium text-teal-200/90 mb-1.5">
-                    3D Lotus Mandala · 10 Levels
+                    3D River Survival · 10 Levels
                   </div>
                   <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
-                    Bansuri Echo
+                    Kaliya Dodge 3D
                   </h2>
                   <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
-                    Echo glowing 3D lotus petals floating above a reflective moonlit courtyard pool.
+                    Hop across moonlit Yamuna lotus pads and outdance Kaliya&apos;s telegraphed strikes.
                   </p>
                   <div className="mt-5 pt-4 border-t border-teal-300/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
-                      Cleared: <strong className="text-cream">{stats.bansuriLevelsCleared}/10</strong>
+                      Cleared: <strong className="text-cream">{stats.kaliyaLevelsCleared}/10</strong>
                     </span>
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        openGame('bansuri');
+                        openGame('kaliya');
                       }}
                       className="arcade-btn arcade-btn-teal gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
                     >
@@ -539,17 +538,17 @@ export default function App() {
         />
       )}
 
-      {view === 'bansuri' && (
-        <BansuriEcho
+      {view === 'kaliya' && (
+        <KaliyaDodge
           playerName={playerName}
-          bestStreak={stats.bansuriBestStreak}
-          levelsCleared={stats.bansuriLevelsCleared}
+          bestScore={stats.kaliyaBestScore}
+          levelsCleared={stats.kaliyaLevelsCleared}
           muted={muted}
           onToggleMute={toggleMute}
           onBack={() => setView('hub')}
           onSwitchPlayer={() => setShowSwitchModal(true)}
-          onOpenLeaderboard={() => openLeaderboard('bansuri')}
-          onRecordRound={handleBansuriRound}
+          onOpenLeaderboard={() => openLeaderboard('kaliya')}
+          onRecordResult={handleKaliyaResult}
         />
       )}
 
