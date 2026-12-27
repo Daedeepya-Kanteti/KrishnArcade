@@ -1,0 +1,6 @@
+{
+  "name": "KrishnArcade",
+  "description": "Playful Krishnashtami Mini-Games, Reimagined — Makhan Chor stealth puzzle, Bansuri Echo musical memory, and Dahi Handi timing stacker.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
