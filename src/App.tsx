@@ -99,17 +99,17 @@ export default function App() {
                 e.preventDefault();
                 setView('hub');
               }}
-              className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-cream whitespace-nowrap shrink-0"
+              className="font-display text-xl sm:text-2xl font-bold tracking-wider text-cream whitespace-nowrap shrink-0 transition-opacity hover:opacity-90"
             >
               KrishnArcade
             </a>
 
-            <div className="flex items-center gap-4 sm:gap-5 shrink-0">
+            <div className="flex items-center gap-3.5 sm:gap-4 shrink-0">
               <div
                 aria-label={`Festival Score ${stats.festivalScore}`}
-                className="inline-flex items-center gap-2 rounded-lg border border-amber-300/25 bg-plum/80 px-3.5 py-2 text-sm tabular-nums whitespace-nowrap"
+                className="surface-panel inline-flex items-center gap-2 rounded-lg border border-amber-300/30 px-3.5 py-2 text-sm tabular-nums whitespace-nowrap"
               >
-                <DiyaIcon className="h-4 w-4 shrink-0" />
+                <DiyaIcon className="h-4 w-4 shrink-0 drop-shadow-[0_0_6px_rgba(252,211,77,0.75)]" />
                 <span className="hidden sm:inline text-cream-muted">Festival Score</span>
                 <strong className="font-semibold text-amber-300">{stats.festivalScore}</strong>
               </div>
@@ -119,7 +119,7 @@ export default function App() {
                 onClick={toggleMute}
                 aria-label={muted ? 'Unmute audio' : 'Mute audio'}
                 title={muted ? 'Unmute audio' : 'Mute audio'}
-                className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-lg border border-amber-300/25 bg-plum/80 text-amber-200 transition-colors hover:border-amber-300/55 hover:text-amber-100 shrink-0"
+                className="arcade-btn arcade-btn-ghost inline-flex h-[40px] w-[40px] items-center justify-center rounded-lg text-amber-200 shrink-0"
               >
                 {muted ? (
                   <VolumeX className="h-4 w-4" aria-hidden="true" />
@@ -131,42 +131,52 @@ export default function App() {
           </header>
 
           {/* Hero Section */}
-          <main id="top" className="flex-1 w-full max-w-6xl mx-auto px-5 sm:px-8 pt-6 sm:pt-10 pb-14 flex flex-col justify-center">
+          <main
+            id="top"
+            className="flex-1 w-full max-w-6xl mx-auto px-5 sm:px-8 pt-6 sm:pt-10 pb-14 flex flex-col justify-center"
+          >
             <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
               <div className="mx-auto mb-4 flex items-center justify-center">
-                <PeacockFeatherIcon className="w-12 h-12 drop-shadow-[0_0_16px_rgba(13,148,136,0.5)]" />
+                <PeacockFeatherIcon
+                  className="w-14 h-14 drop-shadow-[0_0_22px_rgba(45,212,191,0.55)]"
+                />
               </div>
-              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-cream leading-[1.08]">
+              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-400 animate-title-glow leading-[1.12]">
                 KrishnArcade
               </h1>
               <p className="mt-3 text-base sm:text-lg text-cream-muted leading-relaxed">
                 Playful Krishnashtami Mini-Games, Reimagined
               </p>
+              <div className="mx-auto mt-5 flex items-center justify-center gap-3" aria-hidden="true">
+                <span className="h-px w-16 bg-gradient-to-r from-transparent to-amber-300/60" />
+                <span className="h-2 w-2 rotate-45 border border-amber-300/75 bg-amber-400/30" />
+                <span className="h-px w-16 bg-gradient-to-l from-transparent to-amber-300/60" />
+              </div>
             </div>
 
-            {/* 3 Large Interactive Game Cards */}
+            {/* 3 Large Interactive Game Cards with Gold Shimmer & Elevated Tactile Glow */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7">
               {/* Card 1: Makhan Chor */}
               <article
                 onClick={() => openGame('makhan')}
-                className="group cursor-pointer rounded-2xl border border-amber-300/20 bg-plum/85 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 hover:border-amber-300/50 hover:shadow-[0_18px_40px_rgba(0,0,0,0.4)]"
+                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-amber-300/25 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1.5 hover:border-amber-300/60 hover:shadow-[0_22px_48px_rgba(245,158,11,0.18)] active:scale-[0.985]"
               >
-                <div className="aspect-[16/9] w-full overflow-hidden border-b border-amber-300/15 bg-[#1b123b]">
+                <div className="aspect-[16/9] w-full overflow-hidden border-b border-amber-300/20 bg-[#1b123b]">
                   <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
                     <MakhanCardArt />
                   </div>
                 </div>
                 <div className="p-5 sm:p-6 flex flex-col flex-1">
-                  <div className="text-xs text-amber-200/80 mb-1.5">
+                  <div className="text-xs font-medium text-amber-200/85 mb-1.5">
                     Stealth Puzzle · 3 Levels
                   </div>
-                  <h2 className="font-display text-2xl font-semibold text-cream">
+                  <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
                     Makhan Chor
                   </h2>
                   <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
                     Sneak across the courtyard past Yashoda and the Gopis to claim the golden butter pot.
                   </p>
-                  <div className="mt-5 pt-4 border-t border-amber-300/10 flex items-center justify-between gap-3">
+                  <div className="mt-5 pt-4 border-t border-amber-300/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
                       Cleared: <strong className="text-cream">{stats.makhanLevelsCleared}/3</strong>
                     </span>
@@ -176,7 +186,7 @@ export default function App() {
                         e.stopPropagation();
                         openGame('makhan');
                       }}
-                      className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-[#1a1033] transition-colors hover:bg-amber-400 whitespace-nowrap shrink-0 min-h-[40px]"
+                      className="arcade-btn arcade-btn-gold gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
                     >
                       Play Now
                     </button>
@@ -187,24 +197,24 @@ export default function App() {
               {/* Card 2: Bansuri Echo */}
               <article
                 onClick={() => openGame('bansuri')}
-                className="group cursor-pointer rounded-2xl border border-teal-300/20 bg-plum/85 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 hover:border-teal-300/50 hover:shadow-[0_18px_40px_rgba(0,0,0,0.4)]"
+                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-teal-300/25 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1.5 hover:border-teal-300/60 hover:shadow-[0_22px_48px_rgba(45,212,191,0.18)] active:scale-[0.985]"
               >
-                <div className="aspect-[16/9] w-full overflow-hidden border-b border-teal-300/15 bg-[#122b3b]">
+                <div className="aspect-[16/9] w-full overflow-hidden border-b border-teal-300/20 bg-[#122b3b]">
                   <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
                     <BansuriCardArt />
                   </div>
                 </div>
                 <div className="p-5 sm:p-6 flex flex-col flex-1">
-                  <div className="text-xs text-teal-200/85 mb-1.5">
+                  <div className="text-xs font-medium text-teal-200/90 mb-1.5">
                     Musical Memory · 5 Flute Notes
                   </div>
-                  <h2 className="font-display text-2xl font-semibold text-cream">
+                  <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
                     Bansuri Echo
                   </h2>
                   <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
                     Echo the glowing Raas mandala by repeating soothing pentatonic bansuri sequences.
                   </p>
-                  <div className="mt-5 pt-4 border-t border-teal-300/10 flex items-center justify-between gap-3">
+                  <div className="mt-5 pt-4 border-t border-teal-300/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
                       Best streak: <strong className="text-cream">{stats.bansuriBestStreak}</strong>
                     </span>
@@ -214,7 +224,7 @@ export default function App() {
                         e.stopPropagation();
                         openGame('bansuri');
                       }}
-                      className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-500 whitespace-nowrap shrink-0 min-h-[40px]"
+                      className="arcade-btn arcade-btn-teal gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
                     >
                       Play Now
                     </button>
@@ -225,24 +235,24 @@ export default function App() {
               {/* Card 3: Dahi Handi */}
               <article
                 onClick={() => openGame('dahi')}
-                className="group cursor-pointer rounded-2xl border border-orange-400/20 bg-plum/85 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 hover:border-orange-400/50 hover:shadow-[0_18px_40px_rgba(0,0,0,0.4)]"
+                className="group gold-shimmer surface-panel cursor-pointer rounded-2xl border border-orange-400/25 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1.5 hover:border-orange-300/60 hover:shadow-[0_22px_48px_rgba(234,88,12,0.2)] active:scale-[0.985]"
               >
-                <div className="aspect-[16/9] w-full overflow-hidden border-b border-orange-400/15 bg-[#351833]">
+                <div className="aspect-[16/9] w-full overflow-hidden border-b border-orange-400/20 bg-[#351833]">
                   <div className="w-full h-full transition-transform duration-300 group-hover:scale-105">
                     <DahiHandiCardArt />
                   </div>
                 </div>
                 <div className="p-5 sm:p-6 flex flex-col flex-1">
-                  <div className="text-xs text-orange-200/85 mb-1.5">
+                  <div className="text-xs font-medium text-orange-200/90 mb-1.5">
                     Timing Stacker · 7 Tiers
                   </div>
-                  <h2 className="font-display text-2xl font-semibold text-cream">
+                  <h2 className="font-display text-2xl font-bold tracking-wide text-cream">
                     Dahi Handi
                   </h2>
                   <p className="mt-2 text-sm text-cream-muted leading-relaxed flex-1">
                     Time each sliding tier of Govindas to build the pyramid and smash the hanging pot.
                   </p>
-                  <div className="mt-5 pt-4 border-t border-orange-400/10 flex items-center justify-between gap-3">
+                  <div className="mt-5 pt-4 border-t border-orange-400/15 flex items-center justify-between gap-3">
                     <span className="text-xs text-cream-muted tabular-nums">
                       Best height: <strong className="text-cream">{stats.dahiBestTiers}/7</strong>
                     </span>
@@ -252,7 +262,7 @@ export default function App() {
                         e.stopPropagation();
                         openGame('dahi');
                       }}
-                      className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-orange-500 whitespace-nowrap shrink-0 min-h-[40px]"
+                      className="arcade-btn arcade-btn-orange gold-shimmer rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
                     >
                       Play Now
                     </button>
@@ -263,7 +273,7 @@ export default function App() {
           </main>
 
           {/* Quiet Footer */}
-          <footer className="w-full max-w-6xl mx-auto px-5 sm:px-8 pb-8 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-amber-300/10 text-xs text-cream-muted">
+          <footer className="w-full max-w-6xl mx-auto px-5 sm:px-8 pb-8 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-amber-300/12 text-xs text-cream-muted">
             <span>KrishnArcade · Celebrated with sound, stealth, and joy</span>
             <div className="flex items-center gap-3">
               {!confirmReset ? (

@@ -36,14 +36,14 @@ export function GameHeader({
             playButtonTap();
             onBack();
           }}
-          className="inline-flex items-center gap-2 rounded-lg border border-amber-300/20 bg-plum/80 px-3.5 py-2 text-sm font-medium text-cream transition-colors hover:border-amber-300/50 hover:bg-plum whitespace-nowrap shrink-0 min-h-[42px]"
+          className="arcade-btn arcade-btn-ghost gold-shimmer inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium whitespace-nowrap shrink-0 min-h-[42px]"
         >
           <ArrowLeft className="h-4 w-4 text-amber-300" aria-hidden="true" />
           <span>Back to Hub</span>
         </button>
 
-        <div className="flex items-center gap-4 shrink-0">
-          <div className="flex items-center gap-3 text-sm tabular-nums text-cream-muted whitespace-nowrap">
+        <div className="flex items-center gap-3.5 shrink-0">
+          <div className="flex items-center gap-3 rounded-lg border border-amber-300/20 bg-plum/70 px-3.5 py-2 text-sm tabular-nums text-cream-muted whitespace-nowrap backdrop-blur-sm">
             {secondaryLabel !== undefined && secondaryValue !== undefined && (
               <>
                 <span>
@@ -64,7 +64,7 @@ export function GameHeader({
             onClick={onToggleMute}
             aria-label={muted ? 'Unmute audio' : 'Mute audio'}
             title={muted ? 'Unmute audio' : 'Mute audio'}
-            className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-lg border border-amber-300/20 bg-plum/80 text-amber-200 transition-colors hover:border-amber-300/50 hover:text-amber-100 shrink-0"
+            className="arcade-btn arcade-btn-ghost inline-flex h-[42px] w-[42px] items-center justify-center rounded-lg text-amber-200 shrink-0"
           >
             {muted ? <VolumeX className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}
           </button>
@@ -72,7 +72,7 @@ export function GameHeader({
       </div>
 
       <div className="mt-4 text-center">
-        <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-cream">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-wide text-cream animate-title-glow">
           {title}
         </h1>
         <p className="mt-1 text-sm text-cream-muted">{hint}</p>
