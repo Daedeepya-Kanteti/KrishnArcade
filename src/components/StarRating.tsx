@@ -112,7 +112,7 @@ export const ShareScoreButton: React.FC<ShareScoreButtonProps> = ({
       <button
         type="button"
         onClick={handleCopy}
-        title="Copy score text for Discord or other apps"
+        title="Copy score for Discord or other apps"
         className={`arcade-btn inline-flex items-center justify-center gap-1.5 rounded-full border transition-all whitespace-nowrap cursor-pointer ${
           copied
             ? 'border-emerald-300/70 bg-emerald-500/22 text-emerald-100'
