@@ -1,12 +1,16 @@
+import { normalizePlayerId } from './leaderboard';
+
 // Local persistence helper for KrishnArcade scores and progress.
 
 const STORAGE_KEY = 'krishnarcade_stats_v1';
+const PLAYER_STATS_KEY = 'krishnarcade_player_stats_v2';
 
 export interface ArcadeStats {
   festivalScore: number;
   makhanLevelsCleared: number;
   makhanBestScore: number;
   bansuriLevelsCleared: number;
+  bansuriBestScore: number;
   bansuriBestStreak: number;
   dahiLevelsCleared: number;
   dahiBestTiers: number;
@@ -18,6 +22,7 @@ const DEFAULT_STATS: ArcadeStats = {
   makhanLevelsCleared: 0,
   makhanBestScore: 0,
   bansuriLevelsCleared: 0,
+  bansuriBestScore: 0,
   bansuriBestStreak: 0,
   dahiLevelsCleared: 0,
   dahiBestTiers: 0,
@@ -30,36 +35,73 @@ function clampLevel(val: unknown): number {
   return Math.max(0, Math.min(10, Math.floor(n)));
 }
 
-export function loadStats(): ArcadeStats {
+function sanitizeStats(parsed: Partial<ArcadeStats> | null | undefined): ArcadeStats {
+  if (!parsed) return { ...DEFAULT_STATS };
+  return {
+    festivalScore: Number.isFinite(parsed.festivalScore) ? Number(parsed.festivalScore) : 0,
+    makhanLevelsCleared: clampLevel(parsed.makhanLevelsCleared),
+    makhanBestScore: Number.isFinite(parsed.makhanBestScore) ? Number(parsed.makhanBestScore) : 0,
+    bansuriLevelsCleared: clampLevel(parsed.bansuriLevelsCleared),
+    bansuriBestScore: Number.isFinite(parsed.bansuriBestScore) ? Number(parsed.bansuriBestScore) : 0,
+    bansuriBestStreak: Number.isFinite(parsed.bansuriBestStreak) ? Number(parsed.bansuriBestStreak) : 0,
+    dahiLevelsCleared: clampLevel(parsed.dahiLevelsCleared),
+    dahiBestTiers: Number.isFinite(parsed.dahiBestTiers) ? Number(parsed.dahiBestTiers) : 0,
+    dahiBestScore: Number.isFinite(parsed.dahiBestScore) ? Number(parsed.dahiBestScore) : 0,
+  };
+}
+
+function loadPlayerMap(): Record<string, ArcadeStats> {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_STATS };
-    const parsed = JSON.parse(raw) as Partial<ArcadeStats>;
-    return {
-      festivalScore: Number.isFinite(parsed.festivalScore) ? Number(parsed.festivalScore) : 0,
-      makhanLevelsCleared: clampLevel(parsed.makhanLevelsCleared),
-      makhanBestScore: Number.isFinite(parsed.makhanBestScore) ? Number(parsed.makhanBestScore) : 0,
-      bansuriLevelsCleared: clampLevel(parsed.bansuriLevelsCleared),
-      bansuriBestStreak: Number.isFinite(parsed.bansuriBestStreak) ? Number(parsed.bansuriBestStreak) : 0,
-      dahiLevelsCleared: clampLevel(parsed.dahiLevelsCleared),
-      dahiBestTiers: Number.isFinite(parsed.dahiBestTiers) ? Number(parsed.dahiBestTiers) : 0,
-      dahiBestScore: Number.isFinite(parsed.dahiBestScore) ? Number(parsed.dahiBestScore) : 0,
-    };
+    const raw = localStorage.getItem(PLAYER_STATS_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as Record<string, ArcadeStats>;
   } catch {
-    return { ...DEFAULT_STATS };
+    return {};
   }
 }
 
-export function saveStats(stats: ArcadeStats): void {
+function savePlayerMap(map: Record<string, ArcadeStats>): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
+    localStorage.setItem(PLAYER_STATS_KEY, JSON.stringify(map));
   } catch {
     // ignore storage errors
   }
 }
 
-export function resetStats(): ArcadeStats {
+export function loadStats(playerName?: string | null): ArcadeStats {
+  try {
+    if (playerName) {
+      const id = normalizePlayerId(playerName);
+      const map = loadPlayerMap();
+      if (map[id]) return sanitizeStats(map[id]);
+      return { ...DEFAULT_STATS };
+    }
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_STATS };
+    return sanitizeStats(JSON.parse(raw) as Partial<ArcadeStats>);
+  } catch {
+    return { ...DEFAULT_STATS };
+  }
+}
+
+export function saveStats(stats: ArcadeStats, playerName?: string | null): void {
+  try {
+    if (playerName) {
+      const id = normalizePlayerId(playerName);
+      const map = loadPlayerMap();
+      map[id] = sanitizeStats(stats);
+      savePlayerMap(map);
+    } else {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeStats(stats)));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function resetStats(playerName?: string | null): ArcadeStats {
   const fresh = { ...DEFAULT_STATS };
-  saveStats(fresh);
+  saveStats(fresh, playerName);
   return fresh;
 }
+

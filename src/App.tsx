@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Volume2, VolumeX, RotateCcw } from 'lucide-react';
+import {
+  RotateCcw,
+  Trophy,
+  User,
+  UserRoundPen,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { FestiveBackdrop } from './components/FestiveBackdrop';
+import { NightSkyCanvas } from './components/NightSkyCanvas';
+import { PlayerNameModal } from './components/PlayerNameModal';
+import { LeaderboardModal } from './components/LeaderboardModal';
 import {
   BansuriCardArt,
   DahiHandiCardArt,
@@ -11,6 +21,15 @@ import {
 import { MakhanChor } from './games/MakhanChor';
 import { BansuriEcho } from './games/BansuriEcho';
 import { DahiHandi } from './games/DahiHandi';
+import {
+  clearPlayerFromLeaderboard,
+  LeaderboardGameId,
+  LeaderboardStore,
+  loadActivePlayer,
+  loadLeaderboard,
+  recordLeaderboardScore,
+  saveActivePlayer,
+} from './utils/leaderboard';
 import {
   isMutedState,
   playButtonTap,
@@ -25,11 +44,15 @@ type View = 'hub' | 'makhan' | 'bansuri' | 'dahi';
 export default function App() {
   const [view, setView] = useState<View>('hub');
   const [muted, setMuted] = useState<boolean>(() => isMutedState());
-  const [stats, setStats] = useState<ArcadeStats>(() => loadStats());
+  const [playerName, setPlayerName] = useState<string | null>(() => loadActivePlayer());
+  const [showSwitchModal, setShowSwitchModal] = useState(false);
+  const [stats, setStats] = useState<ArcadeStats>(() => loadStats(loadActivePlayer()));
+  const [leaderboard, setLeaderboard] = useState<LeaderboardStore>(() => loadLeaderboard());
+  const [leaderboardTab, setLeaderboardTab] = useState<LeaderboardGameId | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const audioUnlockedRef = useRef(false);
 
-  // Gently start ambient bansuri music after the player's first interaction
+  // Gently start ambient Raag Bhupali bansuri music after the player's first interaction
   useEffect(() => {
     const unlock = (e: Event) => {
       if ((e.target as Element | null)?.closest?.('[data-mute-toggle]')) return;
@@ -59,54 +82,106 @@ export default function App() {
     });
   }, []);
 
-  const updateStats = useCallback((updater: (curr: ArcadeStats) => ArcadeStats) => {
-    setStats((prev) => {
-      const next = updater(prev);
-      saveStats(next);
-      return next;
-    });
+  const handleConfirmPlayerName = useCallback((rawName: string) => {
+    const clean = saveActivePlayer(rawName);
+    setPlayerName(clean);
+    setStats(loadStats(clean));
+    setShowSwitchModal(false);
+    setConfirmReset(false);
+    if (!audioUnlockedRef.current && !isMutedState()) {
+      audioUnlockedRef.current = true;
+      startAmbientMusic();
+    }
   }, []);
 
-  const handleMakhanProgress = useCallback(
-    (deltaScore: number, levelCleared: number, runScore: number) => {
-      updateStats((curr) => ({
-        ...curr,
-        festivalScore: curr.festivalScore + deltaScore,
-        makhanLevelsCleared: Math.max(curr.makhanLevelsCleared, levelCleared),
-        makhanBestScore: Math.max(curr.makhanBestScore, runScore),
-      }));
+  const updateAndRecord = useCallback(
+    (
+      game: Exclude<LeaderboardGameId, 'festival'>,
+      updater: (curr: ArcadeStats) => ArcadeStats,
+      scoreForBoard: (next: ArcadeStats) => number,
+      levelForBoard: (next: ArcadeStats) => number
+    ) => {
+      setStats((prev) => {
+        const next = updater(prev);
+        saveStats(next, playerName);
+        if (playerName) {
+          const totalCleared =
+            next.makhanLevelsCleared + next.bansuriLevelsCleared + next.dahiLevelsCleared;
+          const updatedBoard = recordLeaderboardScore({
+            username: playerName,
+            game,
+            score: scoreForBoard(next),
+            levelReached: levelForBoard(next),
+            festivalScore: next.festivalScore,
+            totalLevelsCleared: totalCleared,
+          });
+          setLeaderboard(updatedBoard);
+        }
+        return next;
+      });
     },
-    [updateStats]
+    [playerName]
+  );
+
+  const handleMakhanProgress = useCallback(
+    (deltaScore: number, levelReached: number, runScore: number) => {
+      updateAndRecord(
+        'makhan',
+        (curr) => ({
+          ...curr,
+          festivalScore: curr.festivalScore + deltaScore,
+          makhanLevelsCleared: Math.max(curr.makhanLevelsCleared, levelReached),
+          makhanBestScore: Math.max(curr.makhanBestScore, runScore),
+        }),
+        (next) => Math.max(next.makhanBestScore, runScore),
+        (next) => Math.max(next.makhanLevelsCleared, levelReached)
+      );
+    },
+    [updateAndRecord]
   );
 
   const handleBansuriRound = useCallback(
-    (deltaScore: number, streak: number, levelCleared: number) => {
-      updateStats((curr) => ({
-        ...curr,
-        festivalScore: curr.festivalScore + deltaScore,
-        bansuriLevelsCleared: Math.max(curr.bansuriLevelsCleared, levelCleared),
-        bansuriBestStreak: Math.max(curr.bansuriBestStreak, streak),
-      }));
+    (deltaScore: number, streak: number, levelCleared: number, runScore: number) => {
+      updateAndRecord(
+        'bansuri',
+        (curr) => ({
+          ...curr,
+          festivalScore: curr.festivalScore + deltaScore,
+          bansuriLevelsCleared: Math.max(curr.bansuriLevelsCleared, levelCleared),
+          bansuriBestScore: Math.max(curr.bansuriBestScore, runScore),
+          bansuriBestStreak: Math.max(curr.bansuriBestStreak, streak),
+        }),
+        (next) => Math.max(next.bansuriBestScore, runScore),
+        (next) => Math.max(next.bansuriLevelsCleared, levelCleared)
+      );
     },
-    [updateStats]
+    [updateAndRecord]
   );
 
   const handleDahiResult = useCallback(
     (deltaScore: number, tiersReached: number, runScore: number, levelCleared: number) => {
-      updateStats((curr) => ({
-        ...curr,
-        festivalScore: curr.festivalScore + deltaScore,
-        dahiLevelsCleared: Math.max(curr.dahiLevelsCleared, levelCleared),
-        dahiBestTiers: Math.max(curr.dahiBestTiers, tiersReached),
-        dahiBestScore: Math.max(curr.dahiBestScore, runScore),
-      }));
+      updateAndRecord(
+        'dahi',
+        (curr) => ({
+          ...curr,
+          festivalScore: curr.festivalScore + deltaScore,
+          dahiLevelsCleared: Math.max(curr.dahiLevelsCleared, levelCleared),
+          dahiBestTiers: Math.max(curr.dahiBestTiers, tiersReached),
+          dahiBestScore: Math.max(curr.dahiBestScore, runScore),
+        }),
+        (next) => Math.max(next.dahiBestScore, runScore),
+        (next) => Math.max(next.dahiLevelsCleared, levelCleared)
+      );
     },
-    [updateStats]
+    [updateAndRecord]
   );
 
   const handleResetAllScores = () => {
     playButtonTap();
-    setStats(resetStats());
+    setStats(resetStats(playerName));
+    if (playerName) {
+      setLeaderboard(clearPlayerFromLeaderboard(playerName));
+    }
     setConfirmReset(false);
   };
 
@@ -116,6 +191,21 @@ export default function App() {
     setView(next);
   };
 
+  const openLeaderboard = useCallback((tab: LeaderboardGameId = 'festival') => {
+    setLeaderboard(loadLeaderboard());
+    setLeaderboardTab(tab);
+  }, []);
+
+  // First-load Player Name Gate over the softly animated 3D night sky
+  if (!playerName) {
+    return (
+      <div className="relative min-h-screen w-full overflow-hidden bg-[#07091e] text-cream">
+        <NightSkyCanvas />
+        <PlayerNameModal onConfirm={handleConfirmPlayerName} />
+      </div>
+    );
+  }
+
   return (
     <div className="courtyard-bg relative min-h-screen w-full text-cream">
       <FestiveBackdrop />
@@ -123,7 +213,7 @@ export default function App() {
       {view === 'hub' && (
         <div className="relative z-10 min-h-screen flex flex-col">
           {/* Top Bar */}
-          <header className="w-full max-w-6xl mx-auto px-5 sm:px-8 pt-6 pb-4 flex items-center justify-between gap-6">
+          <header className="w-full max-w-6xl mx-auto px-4 sm:px-8 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3">
             <a
               href="#top"
               onClick={(e) => {
@@ -135,14 +225,50 @@ export default function App() {
               KrishnArcade
             </a>
 
-            <div className="flex items-center gap-3.5 sm:gap-4 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
+              {/* Festival Score Badge */}
               <div
                 aria-label={`Festival Score ${stats.festivalScore}`}
-                className="surface-panel inline-flex items-center gap-2 rounded-lg border border-amber-300/30 px-3.5 py-2 text-sm tabular-nums whitespace-nowrap"
+                className="surface-panel inline-flex items-center gap-2 rounded-lg border border-amber-300/30 px-3 py-1.5 text-xs sm:text-sm tabular-nums whitespace-nowrap min-h-[38px]"
               >
                 <DiyaIcon className="h-4 w-4 shrink-0 drop-shadow-[0_0_6px_rgba(252,211,77,0.75)]" />
-                <span className="hidden sm:inline text-cream-muted">Festival Score</span>
-                <strong className="font-semibold text-amber-300">{stats.festivalScore}</strong>
+                <span className="hidden md:inline text-cream-muted">Festival Score</span>
+                <strong className="font-semibold text-amber-300">
+                  {stats.festivalScore.toLocaleString()}
+                </strong>
+              </div>
+
+              {/* Leaderboard Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  playButtonTap();
+                  openLeaderboard('festival');
+                }}
+                className="arcade-btn arcade-btn-ghost gold-shimmer inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium text-amber-200 whitespace-nowrap shrink-0 min-h-[38px]"
+              >
+                <Trophy className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                <span className="hidden sm:inline">Leaderboard</span>
+              </button>
+
+              {/* Active Player Badge + Switch Player */}
+              <div className="surface-panel inline-flex items-center gap-2 rounded-lg border border-teal-300/30 pl-3 pr-1.5 py-1 text-xs sm:text-sm min-h-[38px]">
+                <User className="h-3.5 w-3.5 text-teal-300 shrink-0" aria-hidden="true" />
+                <span className="font-semibold text-teal-100 max-w-[110px] truncate">
+                  {playerName}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playButtonTap();
+                    setShowSwitchModal(true);
+                  }}
+                  title="Switch Player"
+                  className="arcade-btn inline-flex items-center gap-1 rounded-md border border-teal-300/30 bg-teal-500/15 hover:bg-teal-500/25 px-2 py-1 text-[11px] font-semibold text-teal-100 whitespace-nowrap"
+                >
+                  <UserRoundPen className="h-3 w-3" aria-hidden="true" />
+                  <span className="hidden sm:inline">Switch Player</span>
+                </button>
               </div>
 
               <button
@@ -151,7 +277,7 @@ export default function App() {
                 onClick={toggleMute}
                 aria-label={muted ? 'Unmute audio' : 'Mute audio'}
                 title={muted ? 'Unmute audio' : 'Mute audio'}
-                className="arcade-btn arcade-btn-ghost inline-flex h-[40px] w-[40px] items-center justify-center rounded-lg text-amber-200 shrink-0"
+                className="arcade-btn arcade-btn-ghost inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg text-amber-200 shrink-0"
               >
                 {muted ? (
                   <VolumeX className="h-4 w-4" aria-hidden="true" />
@@ -186,7 +312,7 @@ export default function App() {
               </div>
             </div>
 
-            {/* 3 Large Interactive Game Cards with Gold Shimmer & Elevated Tactile Glow */}
+            {/* 3 Large Interactive Game Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7">
               {/* Card 1: Makhan Chor */}
               <article
@@ -307,7 +433,19 @@ export default function App() {
           {/* Quiet Footer */}
           <footer className="w-full max-w-6xl mx-auto px-5 sm:px-8 pb-8 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-amber-300/12 text-xs text-cream-muted">
             <span>KrishnArcade · Celebrated with sound, stealth, and joy</span>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  playButtonTap();
+                  openLeaderboard('festival');
+                }}
+                className="inline-flex items-center gap-1.5 text-amber-200 hover:text-amber-100 transition-colors"
+              >
+                <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>View Leaderboard</span>
+              </button>
+
               {!confirmReset ? (
                 <button
                   type="button"
@@ -315,11 +453,11 @@ export default function App() {
                   className="inline-flex items-center gap-1.5 text-cream-muted hover:text-cream transition-colors"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Reset Scores</span>
+                  <span>Reset My Scores</span>
                 </button>
               ) : (
                 <div className="inline-flex items-center gap-2">
-                  <span>Clear saved scores?</span>
+                  <span>Clear {playerName}&apos;s scores?</span>
                   <button
                     type="button"
                     onClick={handleResetAllScores}
@@ -343,33 +481,60 @@ export default function App() {
 
       {view === 'makhan' && (
         <MakhanChor
+          playerName={playerName}
           levelsCleared={stats.makhanLevelsCleared}
           muted={muted}
           onToggleMute={toggleMute}
           onBack={() => setView('hub')}
+          onSwitchPlayer={() => setShowSwitchModal(true)}
+          onOpenLeaderboard={() => openLeaderboard('makhan')}
           onRecordProgress={handleMakhanProgress}
         />
       )}
 
       {view === 'bansuri' && (
         <BansuriEcho
+          playerName={playerName}
           bestStreak={stats.bansuriBestStreak}
           levelsCleared={stats.bansuriLevelsCleared}
           muted={muted}
           onToggleMute={toggleMute}
           onBack={() => setView('hub')}
+          onSwitchPlayer={() => setShowSwitchModal(true)}
+          onOpenLeaderboard={() => openLeaderboard('bansuri')}
           onRecordRound={handleBansuriRound}
         />
       )}
 
       {view === 'dahi' && (
         <DahiHandi
+          playerName={playerName}
           bestScore={stats.dahiBestScore}
           levelsCleared={stats.dahiLevelsCleared}
           muted={muted}
           onToggleMute={toggleMute}
           onBack={() => setView('hub')}
+          onSwitchPlayer={() => setShowSwitchModal(true)}
+          onOpenLeaderboard={() => openLeaderboard('dahi')}
           onRecordResult={handleDahiResult}
+        />
+      )}
+
+      {showSwitchModal && (
+        <PlayerNameModal
+          initialName={playerName}
+          canCancel
+          onConfirm={handleConfirmPlayerName}
+          onCancel={() => setShowSwitchModal(false)}
+        />
+      )}
+
+      {leaderboardTab !== null && (
+        <LeaderboardModal
+          store={leaderboard}
+          currentPlayer={playerName}
+          initialTab={leaderboardTab}
+          onClose={() => setLeaderboardTab(null)}
         />
       )}
     </div>

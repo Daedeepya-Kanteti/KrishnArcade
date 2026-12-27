@@ -13,6 +13,7 @@ import {
   ArrowUp,
   Clock,
   RotateCcw,
+  Trophy,
 } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelSelectModal } from '../components/LevelSelectModal';
@@ -470,18 +471,24 @@ function mapKeyToDir(key: string): Direction | null {
 }
 
 interface MakhanChorProps {
+  playerName: string;
   levelsCleared: number;
   muted: boolean;
   onToggleMute: () => void;
   onBack: () => void;
+  onSwitchPlayer: () => void;
+  onOpenLeaderboard: () => void;
   onRecordProgress: (deltaScore: number, levelCleared: number, runScore: number) => void;
 }
 
 export function MakhanChor({
+  playerName,
   levelsCleared,
   muted,
   onToggleMute,
   onBack,
+  onSwitchPlayer,
+  onOpenLeaderboard,
   onRecordProgress,
 }: MakhanChorProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -498,6 +505,8 @@ export function MakhanChor({
   const [caughtFlashKey, setCaughtFlashKey] = useState(0);
   const [showCaughtFlash, setShowCaughtFlash] = useState(false);
   const [statusNote, setStatusNote] = useState('Reach the golden butter pot unseen.');
+  const [callout, setCallout] = useState<{ id: number; text: string; tone: 'gold' | 'teal' | 'red' } | null>(null);
+  const calloutTimerRef = useRef<number | null>(null);
 
   // Mutable simulation refs so Three.js runs without React re-mounts
   const levelIdxRef = useRef(0);
@@ -556,9 +565,16 @@ export function MakhanChor({
     }
   }, []);
 
+  const showCallout = useCallback((text: string, tone: 'gold' | 'teal' | 'red' = 'gold') => {
+    setCallout({ id: Date.now() + Math.random(), text, tone });
+    if (calloutTimerRef.current !== null) window.clearTimeout(calloutTimerRef.current);
+    calloutTimerRef.current = window.setTimeout(() => setCallout(null), 980);
+  }, []);
+
   useEffect(() => {
     return () => {
       clearFlashTimer();
+      if (calloutTimerRef.current !== null) window.clearTimeout(calloutTimerRef.current);
     };
   }, [clearFlashTimer]);
 
@@ -637,11 +653,13 @@ export function MakhanChor({
 
       phaseRef.current = 'CAUGHT';
       setPhase('CAUGHT');
+      showCallout('Caught!', 'red');
+      onRecordRef.current(0, Math.max(0, levelIdxRef.current), runScoreRef.current);
       setStatusNote(
         catcher.role === 'yashoda' ? 'Yashoda caught you!' : `${name} caught you!`
       );
     },
-    [clearAutoTimers, clearFlashTimer]
+    [clearAutoTimers, clearFlashTimer, showCallout]
   );
 
   const advanceTurn = useCallback(
@@ -685,6 +703,11 @@ export function MakhanChor({
         setLevelEarned(earned);
         setLastMovesBonus(movesBonus);
         setRunScore(nextTotal);
+        shakeRef.current = 0.28;
+        showCallout(
+          levelIdxRef.current === LEVELS.length - 1 ? `MASTER! +${earned}` : `+${earned} MAKHAN!`,
+          'gold'
+        );
         sceneApiRef.current?.spawnBurst(lvl.pot.x, lvl.pot.y, levelIdxRef.current === LEVELS.length - 1 ? 64 : 36, 0xfcd34d);
         playVictoryCelebration();
         onRecordRef.current(earned, lvl.level, nextTotal);
@@ -727,6 +750,8 @@ export function MakhanChor({
         clearAutoTimers();
         shakeRef.current = 0.25;
         playCaughtSound();
+        showCallout("Time's Up!", 'red');
+        onRecordRef.current(0, Math.max(0, levelIdxRef.current), runScoreRef.current);
         phaseRef.current = 'TIMES_UP';
         setPhase('TIMES_UP');
         setStatusNote("Time's up! You ran out of moves.");
@@ -741,7 +766,7 @@ export function MakhanChor({
       }
       return 'PLAYING';
     },
-    [clearAutoTimers, triggerCaught]
+    [clearAutoTimers, showCallout, triggerCaught]
   );
 
   const tryMove = useCallback(
@@ -807,8 +832,9 @@ export function MakhanChor({
     sceneApiRef.current?.syncVision();
     sceneApiRef.current?.spawnBurst(nearest.x, nearest.y, 18, 0x2dd4bf);
     playFeatherChime();
+    showCallout('Distracted!', 'teal');
     setStatusNote(`${nearest.name} is distracted by the feather for 2 turns.`);
-  }, [clearAutoTimers]);
+  }, [clearAutoTimers, showCallout]);
 
   // Mount isolated Three.js 3D courtyard scene once
   useEffect(() => {
@@ -1632,8 +1658,17 @@ export function MakhanChor({
           statValue={`${movesLeft}/${currentLevel.maxMoves}`}
           secondaryLabel="Level"
           secondaryValue={`${currentLevel.level} / ${LEVELS.length}`}
+          playerName={playerName}
           muted={muted}
           onToggleMute={onToggleMute}
+          onSwitchPlayer={() => {
+            clearAutoTimers();
+            onSwitchPlayer();
+          }}
+          onOpenLeaderboard={() => {
+            clearAutoTimers();
+            onOpenLeaderboard();
+          }}
           onOpenLevels={() => {
             clearAutoTimers();
             setLevelSelectOpen(true);
@@ -1648,6 +1683,22 @@ export function MakhanChor({
       {/* Dedicated Unobstructed 3D Courtyard Viewport (zero header overlap) */}
       <div className="relative flex-1 min-h-0">
         <div ref={mountRef} className="absolute inset-0 z-0" />
+
+        {/* Floating Feedback Callout */}
+        {callout && (
+          <div
+            key={callout.id}
+            className={`pointer-events-none absolute left-1/2 top-8 z-20 font-display text-2xl sm:text-3xl font-bold whitespace-nowrap drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] animate-callout ${
+              callout.tone === 'red'
+                ? 'text-red-300'
+                : callout.tone === 'teal'
+                ? 'text-teal-200'
+                : 'text-amber-200'
+            }`}
+          >
+            {callout.text}
+          </div>
+        )}
 
         {/* Brief Red Flash on Caught */}
         {showCaughtFlash && (
@@ -1848,6 +1899,17 @@ export function MakhanChor({
                   : phase === 'LEVEL_WIN'
                   ? 'Replay Level'
                   : 'Play Again'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playButtonTap();
+                  onOpenLeaderboard();
+                }}
+                className="arcade-btn arcade-btn-ghost inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold text-amber-200 min-h-[38px]"
+              >
+                <Trophy className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                <span>View Leaderboard</span>
               </button>
             </div>
           </div>

@@ -2,15 +2,20 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Trophy } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelSelectModal } from '../components/LevelSelectModal';
 import {
   createCourtyardRenderer,
   createFloatingFireflies,
+  createGlowSpriteTexture,
   createLanternPillar,
   createTwinklingStars,
   disposeObject3D,
-  setupCourtyardLights,
 } from '../three/sceneUtils';
 import { createHandiPotModel, createKrishnaModel } from '../three/models';
 import {
@@ -37,16 +42,16 @@ interface DahiLevelDef {
 }
 
 const DH_LEVELS: DahiLevelDef[] = [
-  { level: 1, title: 'Courtyard Warmup', targetTiers: 5, baseSpeed: 2.1, maxSpeed: 2.95, perfectRatio: 0.12, swayAmp: 0.055, swaySpeed: 1.5, skyColor: 0x261547, groundColor: 0x311a4f, lanternCount: 2 },
-  { level: 2, title: 'Evening Lamps', targetTiers: 6, baseSpeed: 2.3, maxSpeed: 3.3, perfectRatio: 0.115, swayAmp: 0.075, swaySpeed: 1.65, skyColor: 0x221443, groundColor: 0x2b1749, lanternCount: 2 },
-  { level: 3, title: 'Marigold Street', targetTiers: 6, baseSpeed: 2.5, maxSpeed: 3.6, perfectRatio: 0.11, swayAmp: 0.09, swaySpeed: 1.8, skyColor: 0x29143d, groundColor: 0x341946, lanternCount: 2 },
-  { level: 4, title: 'Temple Square', targetTiers: 7, baseSpeed: 2.65, maxSpeed: 3.9, perfectRatio: 0.105, swayAmp: 0.11, swaySpeed: 1.9, skyColor: 0x1d123e, groundColor: 0x251646, lanternCount: 4 },
-  { level: 5, title: 'Govinda Chorus', targetTiers: 7, baseSpeed: 2.8, maxSpeed: 4.2, perfectRatio: 0.10, swayAmp: 0.125, swaySpeed: 2.0, skyColor: 0x16123a, groundColor: 0x1f1942, lanternCount: 4 },
-  { level: 6, title: 'Lantern Procession', targetTiers: 8, baseSpeed: 2.95, maxSpeed: 4.45, perfectRatio: 0.095, swayAmp: 0.14, swaySpeed: 2.1, skyColor: 0x121d38, groundColor: 0x182644, lanternCount: 4 },
-  { level: 7, title: 'Peacock Plaza', targetTiers: 9, baseSpeed: 3.1, maxSpeed: 4.7, perfectRatio: 0.09, swayAmp: 0.16, swaySpeed: 2.2, skyColor: 0x101c34, groundColor: 0x16243d, lanternCount: 4 },
-  { level: 8, title: 'Starlit Climb', targetTiers: 10, baseSpeed: 3.25, maxSpeed: 4.95, perfectRatio: 0.085, swayAmp: 0.18, swaySpeed: 2.35, skyColor: 0x120f31, groundColor: 0x1a153a, lanternCount: 6 },
-  { level: 9, title: 'Midnight Revel', targetTiers: 11, baseSpeed: 3.4, maxSpeed: 5.2, perfectRatio: 0.078, swayAmp: 0.205, swaySpeed: 2.45, skyColor: 0x110a29, groundColor: 0x191035, lanternCount: 6 },
-  { level: 10, title: 'Janmashtami Peak', targetTiers: 12, baseSpeed: 3.55, maxSpeed: 5.45, perfectRatio: 0.072, swayAmp: 0.23, swaySpeed: 2.6, skyColor: 0x0d0824, groundColor: 0x160d30, lanternCount: 6 },
+  { level: 1, title: 'Courtyard Warmup', targetTiers: 5, baseSpeed: 2.1, maxSpeed: 2.95, perfectRatio: 0.12, swayAmp: 0.055, swaySpeed: 1.5, skyColor: 0x0c0926, groundColor: 0x1a1236, lanternCount: 2 },
+  { level: 2, title: 'Evening Lamps', targetTiers: 6, baseSpeed: 2.3, maxSpeed: 3.3, perfectRatio: 0.115, swayAmp: 0.075, swaySpeed: 1.65, skyColor: 0x0b0824, groundColor: 0x181034, lanternCount: 2 },
+  { level: 3, title: 'Marigold Street', targetTiers: 6, baseSpeed: 2.5, maxSpeed: 3.6, perfectRatio: 0.11, swayAmp: 0.09, swaySpeed: 1.8, skyColor: 0x100824, groundColor: 0x201032, lanternCount: 2 },
+  { level: 4, title: 'Temple Square', targetTiers: 7, baseSpeed: 2.65, maxSpeed: 3.9, perfectRatio: 0.105, swayAmp: 0.11, swaySpeed: 1.9, skyColor: 0x0a0924, groundColor: 0x161134, lanternCount: 4 },
+  { level: 5, title: 'Govinda Chorus', targetTiers: 7, baseSpeed: 2.8, maxSpeed: 4.2, perfectRatio: 0.10, swayAmp: 0.125, swaySpeed: 2.0, skyColor: 0x080a22, groundColor: 0x131330, lanternCount: 4 },
+  { level: 6, title: 'Lantern Procession', targetTiers: 8, baseSpeed: 2.95, maxSpeed: 4.45, perfectRatio: 0.095, swayAmp: 0.14, swaySpeed: 2.1, skyColor: 0x071022, groundColor: 0x101c32, lanternCount: 4 },
+  { level: 7, title: 'Peacock Plaza', targetTiers: 9, baseSpeed: 3.1, maxSpeed: 4.7, perfectRatio: 0.09, swayAmp: 0.16, swaySpeed: 2.2, skyColor: 0x070f20, groundColor: 0x0f1a2f, lanternCount: 4 },
+  { level: 8, title: 'Starlit Climb', targetTiers: 10, baseSpeed: 3.25, maxSpeed: 4.95, perfectRatio: 0.085, swayAmp: 0.18, swaySpeed: 2.35, skyColor: 0x08081f, groundColor: 0x130f2e, lanternCount: 6 },
+  { level: 9, title: 'Midnight Revel', targetTiers: 11, baseSpeed: 3.4, maxSpeed: 5.2, perfectRatio: 0.078, swayAmp: 0.205, swaySpeed: 2.45, skyColor: 0x07061c, groundColor: 0x110b2a, lanternCount: 6 },
+  { level: 10, title: 'Janmashtami Peak', targetTiers: 12, baseSpeed: 3.55, maxSpeed: 5.45, perfectRatio: 0.072, swayAmp: 0.23, swaySpeed: 2.6, skyColor: 0x060518, groundColor: 0x0f0924, lanternCount: 6 },
 ];
 
 const DAHI_LEVEL_ENTRIES = DH_LEVELS.map((l) => ({
@@ -102,13 +107,15 @@ function buildGovindaTierGroup(width: number, height: number, colorHex: number, 
     roughness: 0.62,
     metalness: 0.1,
     emissive: isPerfect ? 0xf59e0b : 0x000000,
-    emissiveIntensity: isPerfect ? 0.35 : 0,
+    emissiveIntensity: isPerfect ? 0.48 : 0,
     flatShading: true,
   });
   const trimMat = new THREE.MeshStandardMaterial({
     color: 0xfcd34d,
-    roughness: 0.3,
-    metalness: 0.72,
+    roughness: 0.28,
+    metalness: 0.78,
+    emissive: isPerfect ? 0xd97706 : 0x000000,
+    emissiveIntensity: isPerfect ? 0.35 : 0,
     flatShading: true,
   });
 
@@ -122,11 +129,10 @@ function buildGovindaTierGroup(width: number, height: number, colorHex: number, 
   trim.position.y = height * 0.72;
   g.add(trim);
 
-  // Cute stylized low-poly Govinda heads standing along the tier
   const headCount = Math.max(1, Math.min(7, Math.floor(width / 0.68)));
   const headMat = new THREE.MeshStandardMaterial({
     color: 0xfde68a,
-    roughness: 0.65,
+    roughness: 0.62,
     flatShading: true,
   });
   for (let i = 0; i < headCount; i++) {
@@ -141,11 +147,14 @@ function buildGovindaTierGroup(width: number, height: number, colorHex: number, 
 }
 
 interface DahiHandiProps {
+  playerName: string;
   bestScore: number;
   levelsCleared: number;
   muted: boolean;
   onToggleMute: () => void;
   onBack: () => void;
+  onSwitchPlayer: () => void;
+  onOpenLeaderboard: () => void;
   onRecordResult: (
     deltaScore: number,
     tiersReached: number,
@@ -155,11 +164,14 @@ interface DahiHandiProps {
 }
 
 export function DahiHandi({
+  playerName,
   bestScore,
   levelsCleared,
   muted,
   onToggleMute,
   onBack,
+  onSwitchPlayer,
+  onOpenLeaderboard,
   onRecordResult,
 }: DahiHandiProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -171,7 +183,7 @@ export function DahiHandi({
   const [score, setScore] = useState(0);
   const [perfectStreak, setPerfectStreak] = useState(0);
   const [localBest, setLocalBest] = useState(bestScore);
-  const [callout, setCallout] = useState<string | null>(null);
+  const [callout, setCallout] = useState<{ id: number; text: string; tone: 'gold' | 'teal' } | null>(null);
 
   const levelIdxRef = useRef(0);
   const phaseRef = useRef<Phase>('IDLE');
@@ -199,8 +211,8 @@ export function DahiHandi({
     levelSelectOpenRef.current = levelSelectOpen;
   }, [levelSelectOpen]);
 
-  const flashCallout = useCallback((msg: string) => {
-    setCallout(msg);
+  const flashCallout = useCallback((text: string, tone: 'gold' | 'teal' = 'gold') => {
+    setCallout({ id: Date.now() + Math.random(), text, tone });
     if (calloutTimerRef.current !== null) window.clearTimeout(calloutTimerRef.current);
     calloutTimerRef.current = window.setTimeout(() => setCallout(null), 980);
   }, []);
@@ -251,51 +263,98 @@ export function DahiHandi({
     const container = mountRef.current;
     if (!container) return;
 
-    const studio = createCourtyardRenderer(container, DH_LEVELS[0].skyColor, 0.025);
+    const studio = createCourtyardRenderer(container, DH_LEVELS[0].skyColor, 0.036);
     const { renderer, scene, isSoftwareGl } = studio;
+
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.24;
+    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    scene.environmentIntensity = 0.25;
 
     const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
     const baseCamPos = new THREE.Vector3(0, 4.4, 11.4);
     const lookAt = new THREE.Vector3(0, 2.7, 0);
 
+    // Hardware-WebGL bloom pass for glowing lanterns, diyas, Handi pot & gold bursts
+    let composer: EffectComposer | null = null;
+    let bloomPass: UnrealBloomPass | null = null;
+    if (!isSoftwareGl) {
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.48, 0.52, 0.8);
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
+    }
+
     const updateFit = () => {
       const w = Math.max(1, container.clientWidth);
       const h = Math.max(1, container.clientHeight);
       studio.resize(w, h, camera);
+      if (composer) composer.setSize(w, h);
+      if (bloomPass) bloomPass.resolution.set(w, h);
       const aspect = w / h;
       const lvl = DH_LEVELS[levelIdxRef.current];
       const topY = lvl.targetTiers * TIER_H + 2.4;
       const heightScale = Math.max(1.0, topY / 6.3);
       const pull = (aspect < 1.1 ? 1.1 / Math.max(0.55, aspect) : 1.0) * heightScale;
       lookAt.set(0, Math.max(2.4, topY * 0.44), 0);
-      baseCamPos.set(0, Math.max(3.8, topY * 0.62), 11.0 * pull);
+      baseCamPos.set(0, Math.max(3.8, topY * 0.62), 11.2 * pull);
       camera.position.copy(baseCamPos);
       camera.lookAt(lookAt);
     };
 
-    setupCourtyardLights(scene, isSoftwareGl, 9);
-    const stars = createTwinklingStars(scene, 145, 16, 40);
-    const fireflies = createFloatingFireflies(scene, 28, 8.2, 0.6, 8.2, 6);
+    // Moody midnight-indigo lighting + moonlight shadow caster + cool teal rim
+    const hemi = new THREE.HemisphereLight(0x4f68c8, 0x221030, 0.28);
+    scene.add(hemi);
 
-    // Courtyard ground plaza
+    const moonKey = new THREE.DirectionalLight(0xaac2ff, 1.05);
+    moonKey.position.set(7.5, 14, 7.5);
+    if (!isSoftwareGl) {
+      moonKey.castShadow = true;
+      moonKey.shadow.mapSize.width = 2048;
+      moonKey.shadow.mapSize.height = 2048;
+      moonKey.shadow.camera.near = 1;
+      moonKey.shadow.camera.far = 40;
+      moonKey.shadow.camera.left = -10;
+      moonKey.shadow.camera.right = 10;
+      moonKey.shadow.camera.top = 12;
+      moonKey.shadow.camera.bottom = -4;
+      moonKey.shadow.bias = -0.0005;
+      moonKey.shadow.normalBias = 0.02;
+    }
+    scene.add(moonKey);
+
+    const rimLight = new THREE.DirectionalLight(0x2dd4bf, 0.46);
+    rimLight.position.set(-7, 6, -8);
+    scene.add(rimLight);
+
+    const stars = createTwinklingStars(scene, 180, 16, 42);
+    const fireflies = createFloatingFireflies(scene, 34, 8.5, 0.6, 8.4, 6);
+    const glowTex = createGlowSpriteTexture();
+
+    // Courtyard ground plaza fading into deep fog
     const floorMat = new THREE.MeshStandardMaterial({
       color: DH_LEVELS[0].groundColor,
       roughness: 0.9,
-      metalness: 0.05,
+      metalness: 0.08,
       flatShading: true,
     });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), floorMat);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(72, 72), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0;
     floor.receiveShadow = true;
     scene.add(floor);
 
-    // Circular stone pedestal stage
+    // Circular carved sandstone pedestal stage
     const stageDisc = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.8, 4.2, 0.25, 12),
+      new THREE.CylinderGeometry(3.85, 4.3, 0.25, 16),
       new THREE.MeshStandardMaterial({
-        color: 0x92400e,
-        roughness: 0.82,
+        color: 0x7c3e18,
+        roughness: 0.78,
+        metalness: 0.08,
         flatShading: true,
       })
     );
@@ -303,29 +362,98 @@ export function DahiHandi({
     stageDisc.receiveShadow = true;
     scene.add(stageDisc);
 
-    // 6 Flanking glowing lantern pillars (2 on L1-3, 4 on L4-7, 6 on L8-10)
-    const lanternPositions: Array<[number, number, number, boolean]> = [
-      [-5.2, -2.1, 3.6, true],
-      [5.2, -2.1, 3.6, true],
-      [-7.2, -3.4, 4.4, false],
-      [7.2, -3.4, 4.4, false],
-      [-3.9, -4.6, 5.2, true],
-      [3.9, -4.6, 5.2, true],
+    // 8 flickering oil diyas ringing the pedestal stage
+    const diyaHaloSprites: Array<{ sprite: THREE.Sprite; phase: number }> = [];
+    const diyaGeo = new THREE.CylinderGeometry(0.14, 0.08, 0.09, 7);
+    const diyaMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.78, flatShading: true });
+    const flameGeo = new THREE.ConeGeometry(0.055, 0.14, 5);
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.2;
+      const dx = Math.cos(a) * 3.72;
+      const dz = Math.sin(a) * 3.72;
+      const bowl = new THREE.Mesh(diyaGeo, diyaMat);
+      bowl.position.set(dx, 0.29, dz);
+      const flame = new THREE.Mesh(flameGeo, flameMat);
+      flame.position.set(dx, 0.4, dz);
+      scene.add(bowl, flame);
+
+      const hs = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTex,
+          color: 0xfb923c,
+          transparent: true,
+          opacity: 0.68,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      hs.position.set(dx, 0.45, dz);
+      hs.scale.set(0.86, 0.86, 1);
+      scene.add(hs);
+      diyaHaloSprites.push({ sprite: hs, phase: i * 0.8 });
+    }
+
+    // 6 Flanking glowing lantern pillars with warm PointLights & additive halos
+    const lanternPositions: Array<[number, number, number]> = [
+      [-5.2, -2.1, 3.6],
+      [5.2, -2.1, 3.6],
+      [-7.1, -3.4, 4.4],
+      [7.1, -3.4, 4.4],
+      [-3.9, -4.6, 5.2],
+      [3.9, -4.6, 5.2],
     ];
-    const lanternPillars = lanternPositions.map(([lx, lz, h, warm]) => {
-      const p = createLanternPillar(h, warm);
+    const lanternItems = lanternPositions.map(([lx, lz, h], i) => {
+      const p = createLanternPillar(h, false);
       p.position.set(lx, 0, lz);
       scene.add(p);
-      return p;
+
+      const lanternY = Math.max(0.8, h - 0.95) + 0.84;
+      const light = new THREE.PointLight(0xffb454, 4.8, 15, 1.7);
+      light.position.set(lx, lanternY, lz);
+      scene.add(light);
+
+      const halo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTex,
+          color: 0xffc66b,
+          transparent: true,
+          opacity: 0.78,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      halo.position.set(lx, lanternY, lz);
+      halo.scale.set(2.4, 2.4, 1);
+      scene.add(halo);
+
+      return { pillar: p, light, halo, phase: i * 1.35 };
     });
 
-    // Hanging 3D clay Handi pot at top (height updates per level)
+    // Hanging 3D clay Handi pot with warm golden spotlight PointLight & halo
     const handi = createHandiPotModel();
     let handiRestY = DH_LEVELS[0].targetTiers * TIER_H + 1.95;
     handi.root.position.set(0, handiRestY, 0);
     scene.add(handi.root);
 
-    // Dynamic stack containers
+    const handiLight = new THREE.PointLight(0xfcd34d, 5.2, 12, 1.6);
+    handiLight.position.set(0, -0.1, 0.9);
+    handi.root.add(handiLight);
+
+    const handiHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xfcd34d,
+        transparent: true,
+        opacity: 0.62,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    handiHalo.position.set(0, -0.25, 0);
+    handiHalo.scale.set(3.2, 3.2, 1);
+    handi.root.add(handiHalo);
+
     const stackGroup = new THREE.Group();
     scene.add(stackGroup);
 
@@ -336,8 +464,11 @@ export function DahiHandi({
         scene.fog.color.setHex(lvl.skyColor);
       }
       floorMat.color.setHex(lvl.groundColor);
-      lanternPillars.forEach((p, i) => {
-        p.visible = i < lvl.lanternCount;
+      lanternItems.forEach((item, i) => {
+        const visible = i < lvl.lanternCount;
+        item.pillar.visible = visible;
+        item.light.visible = visible;
+        item.halo.visible = visible;
       });
       handiRestY = lvl.targetTiers * TIER_H + 1.95;
       handi.root.position.set(0, handiRestY, 0);
@@ -360,7 +491,6 @@ export function DahiHandi({
     const chunkGeo = new THREE.BoxGeometry(1, 1, 1);
     const petalGeo = new THREE.OctahedronGeometry(0.11, 0);
 
-    // Expanding golden glow ring on PERFECT snap
     const glowRingMat = new THREE.MeshBasicMaterial({
       color: 0xfcd34d,
       transparent: true,
@@ -404,6 +534,7 @@ export function DahiHandi({
       handi.lowerHalf.position.set(0, -0.35, 0);
       handi.lowerHalf.rotation.set(0, 0, 0);
       handi.rope.visible = true;
+      handiHalo.visible = true;
     };
 
     const spawnBurst = (cx: number, cy: number, cz: number, count: number, isSmash: boolean) => {
@@ -443,7 +574,7 @@ export function DahiHandi({
     };
 
     const spawnActiveMover = () => {
-      const level = stacked.length; // 1..7
+      const level = stacked.length;
       activeDir = level % 2 === 0 ? 1 : -1;
       activeX = activeDir === 1 ? -4.2 : 4.2;
       activeGroup = buildGovindaTierGroup(
@@ -486,7 +617,6 @@ export function DahiHandi({
       const overlapW = overlapRight - overlapLeft;
 
       if (overlapW <= 0.14) {
-        // Missed completely
         const mat = new THREE.MeshStandardMaterial({
           color: TIER_COLORS[nextLevel % TIER_COLORS.length],
           flatShading: true,
@@ -504,14 +634,14 @@ export function DahiHandi({
         });
         scene.remove(activeGroup);
         activeGroup = null;
-        shakeMag = 0.35;
+        shakeMag = 0.38;
         playCaughtSound();
         const reached = stacked.length - 1;
         if (scoreRef.current > localBestRef.current) {
           localBestRef.current = scoreRef.current;
           setLocalBest(scoreRef.current);
         }
-        onRecordRef.current(0, reached, scoreRef.current, 0);
+        onRecordRef.current(0, reached, scoreRef.current, Math.max(0, lvl.level - 1));
         phaseRef.current = 'GAME_OVER';
         setPhase('GAME_OVER');
         return;
@@ -522,7 +652,6 @@ export function DahiHandi({
       const placedX = isPerfect ? prev.x : (overlapLeft + overlapRight) / 2;
       const placedW = isPerfect ? prev.width : overlapW;
 
-      // Spawn falling trimmed overhang chunk if misaligned beyond PERFECT window
       if (!isPerfect && placedW < activeW - 0.05) {
         const trimLeft = diff < 0;
         const cutW = activeW - placedW;
@@ -571,11 +700,10 @@ export function DahiHandi({
         glowRing.position.set(placedX, tierY + 0.04, 0);
         glowRing.scale.setScalar(0.8);
         glowRingLife = 0.55;
-        spawnBurst(placedX, tierY + TIER_H, 0, 22, false);
+        spawnBurst(placedX, tierY + TIER_H, 0, 26, false);
       }
 
       if (nextLevel >= lvl.targetTiers) {
-        // Smash the hanging 3D clay Handi pot!
         const isFinale = levelIdxRef.current === DH_LEVELS.length - 1;
         const bonus = 220 + lvl.level * 30 + (isFinale ? 300 : 0);
         scoreRef.current += bonus;
@@ -587,12 +715,12 @@ export function DahiHandi({
         potSmashed = true;
         smashTimer = 0;
         handi.rope.visible = false;
-        shakeMag = isFinale ? 0.6 : 0.48;
-        spawnBurst(0, handiRestY - 0.3, 0, isFinale ? 130 : 92, true);
+        handiHalo.visible = false;
+        shakeMag = isFinale ? 0.62 : 0.48;
+        spawnBurst(0, handiRestY - 0.3, 0, isFinale ? 135 : 96, true);
         playHandiSmash();
-        flashCallout(`Handi Smashed! +${bonus}`);
+        flashCallout(`HANDI SMASHED! +${bonus}`, 'gold');
 
-        // Victory Krishna standing atop the peak!
         krishnaVictoryObj = createKrishnaModel();
         krishnaVictoryObj.scale.setScalar(0.92);
         krishnaVictoryObj.position.set(placedX, tierY + TIER_H * 0.72, 0);
@@ -605,14 +733,15 @@ export function DahiHandi({
         return;
       }
 
-      shakeMag = isPerfect ? 0.16 : 0.11;
+      shakeMag = isPerfect ? 0.18 : 0.11;
       playStackPlace(nextLevel, isPerfect);
       flashCallout(
         isPerfect
           ? nextStreak > 1
-            ? `PERFECT! x${nextStreak} +${streakBonus}`
-            : `PERFECT! +${streakBonus}`
-          : `Tier ${nextLevel}/${lvl.targetTiers}`
+            ? `+${streakBonus} PERFECT! x${nextStreak}`
+            : `+${streakBonus} PERFECT!`
+          : `Tier ${nextLevel}/${lvl.targetTiers}`,
+        isPerfect ? 'gold' : 'teal'
       );
       onRecordRef.current(earned, nextLevel, scoreRef.current, 0);
       spawnActiveMover();
@@ -641,10 +770,23 @@ export function DahiHandi({
       stars.update(elapsed);
       fireflies.update(elapsed, dt);
 
-      // Gentle sway of hanging Handi pot scaling with level
+      lanternItems.forEach((item) => {
+        if (!item.pillar.visible) return;
+        const flick = 1 + Math.sin(elapsed * 3.9 + item.phase) * 0.1 + Math.cos(elapsed * 7.2 + item.phase) * 0.04;
+        item.light.intensity = 4.8 * flick;
+        item.halo.scale.setScalar(2.4 * flick);
+      });
+      diyaHaloSprites.forEach((d) => {
+        const f = 0.82 + Math.sin(elapsed * 5.4 + d.phase) * 0.15;
+        d.sprite.scale.setScalar(f);
+      });
+
       const currLvl = DH_LEVELS[levelIdxRef.current];
       if (!potSmashed) {
         handi.root.rotation.z = Math.sin(elapsed * currLvl.swaySpeed) * currLvl.swayAmp;
+        const hp = 3.0 + Math.sin(elapsed * 2.8) * 0.35;
+        handiHalo.scale.set(hp, hp, 1);
+        handiLight.intensity = 4.8 + Math.sin(elapsed * 2.8) * 0.7;
       } else {
         smashTimer += dt;
         handi.upperHalf.position.x -= dt * 2.2;
@@ -656,7 +798,6 @@ export function DahiHandi({
         handi.lowerHalf.rotation.z -= dt * 3.8;
       }
 
-      // Slide active Govinda tier smoothly left & right with level-scaled speed
       if (phaseRef.current === 'PLAYING' && activeGroup) {
         const progress =
           currLvl.targetTiers <= 1 ? 0 : Math.min(1, (stacked.length - 1) / (currLvl.targetTiers - 1));
@@ -673,7 +814,6 @@ export function DahiHandi({
         activeGroup.position.x = activeX;
       }
 
-      // Falling trimmed overhang chunks
       for (let i = fallingChunks.length - 1; i >= 0; i--) {
         const c = fallingChunks[i];
         c.life += dt;
@@ -689,7 +829,6 @@ export function DahiHandi({
         c.mesh.rotation.z += c.vrotZ * dt;
       }
 
-      // Explosive marigold / curd / spark bursts
       for (let i = burstPieces.length - 1; i >= 0; i--) {
         const b = burstPieces[i];
         b.life += dt;
@@ -708,7 +847,6 @@ export function DahiHandi({
         (b.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - b.life / b.maxLife);
       }
 
-      // PERFECT glow ring pulse
       if (glowRingLife > 0) {
         glowRingLife = Math.max(0, glowRingLife - dt);
         const t = 1 - glowRingLife / 0.55;
@@ -716,7 +854,6 @@ export function DahiHandi({
         glowRingMat.opacity = (1 - t) * 0.85;
       }
 
-      // Subtle camera shake on lock / Handi smash
       if (shakeMag > 0.005) {
         shakeMag *= Math.exp(-10 * dt);
         camera.position.set(
@@ -729,7 +866,8 @@ export function DahiHandi({
       }
       camera.lookAt(lookAt);
 
-      renderer.render(scene, camera);
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
       frameId = studio.scheduleNext(tick);
     };
 
@@ -742,6 +880,9 @@ export function DahiHandi({
       window.removeEventListener('resize', onResize);
       chunkGeo.dispose();
       petalGeo.dispose();
+      if (composer) composer.dispose();
+      if (bloomPass) bloomPass.dispose();
+      glowTex.dispose();
       gameApiRef.current = null;
       studio.dispose();
     };
@@ -766,73 +907,82 @@ export function DahiHandi({
   const currentLevel = DH_LEVELS[levelIdx];
 
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-[#1a1036] flex flex-col">
-      <div ref={mountRef} className="absolute inset-0 z-0" />
-
-      <div className="relative z-10 pointer-events-none">
-        <div className="pointer-events-auto">
-          <GameHeader
-            title="Dahi Handi 3D"
-            hint={`${currentLevel.title} · Stack ${currentLevel.targetTiers} tiers to smash the Handi!`}
-            statLabel="Tier"
-            statValue={`${tierCount}/${currentLevel.targetTiers}`}
-            secondaryLabel="Level"
-            secondaryValue={`${currentLevel.level} / ${DH_LEVELS.length}`}
-            muted={muted}
-            onToggleMute={onToggleMute}
-            onOpenLevels={() => setLevelSelectOpen(true)}
-            onBack={onBack}
-          />
-        </div>
+    <div className="relative w-full h-screen overflow-hidden bg-[#0c0926] flex flex-col">
+      {/* Slim Non-Overlapping Top Bar */}
+      <div className="relative z-20 shrink-0">
+        <GameHeader
+          compact
+          title="Dahi Handi 3D"
+          hint={`${currentLevel.title} · Stack ${currentLevel.targetTiers} tiers to smash the Handi!`}
+          statLabel="Tier"
+          statValue={`${tierCount}/${currentLevel.targetTiers}`}
+          secondaryLabel="Level"
+          secondaryValue={`${currentLevel.level} / ${DH_LEVELS.length}`}
+          playerName={playerName}
+          muted={muted}
+          onToggleMute={onToggleMute}
+          onSwitchPlayer={onSwitchPlayer}
+          onOpenLeaderboard={onOpenLeaderboard}
+          onOpenLevels={() => setLevelSelectOpen(true)}
+          onBack={onBack}
+        />
       </div>
 
-      {/* Floating callout */}
-      {callout && (
-        <div className="pointer-events-none fixed left-1/2 top-28 z-20 -translate-x-1/2 font-display text-xl font-bold text-amber-200 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] animate-pop-in">
-          {callout}
-        </div>
-      )}
+      {/* Dedicated Unobstructed 3D Pyramid Viewport */}
+      <div className="relative flex-1 min-h-0">
+        <div ref={mountRef} className="absolute inset-0 z-0" />
 
-      <div className="flex-1 pointer-events-none" />
+        {/* Floating Feedback Callout */}
+        {callout && (
+          <div
+            key={callout.id}
+            className={`pointer-events-none absolute left-1/2 top-8 z-20 font-display text-2xl sm:text-3xl font-bold whitespace-nowrap drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)] animate-callout ${
+              callout.tone === 'gold' ? 'text-amber-200' : 'text-teal-200'
+            }`}
+          >
+            {callout.text}
+          </div>
+        )}
 
-      {/* Bottom Dock */}
-      <div className="relative z-10 w-full px-3 pb-5 flex flex-col items-center gap-2 pointer-events-none">
-        <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 sm:gap-4 rounded-xl border border-amber-300/30 bg-[#1a103b]/92 px-4 py-2.5 shadow-2xl">
-          <span className="text-xs text-cream-muted tabular-nums">
-            Score: <strong className="text-amber-300">{score}</strong>
-            {perfectStreak > 1 && (
-              <span className="ml-2 text-teal-300 font-semibold">x{perfectStreak} Streak</span>
+        {/* Compact Bottom Dock */}
+        <div className="absolute inset-x-0 bottom-0 z-10 w-full px-3 pb-4 flex flex-col items-center gap-2 pointer-events-none">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 sm:gap-4 rounded-xl border border-amber-300/30 bg-[#1a103b]/92 px-4 py-2.5 shadow-2xl">
+            <span className="text-xs text-cream-muted tabular-nums">
+              Score: <strong className="text-amber-300">{score}</strong>
+              {perfectStreak > 1 && (
+                <span className="ml-2 text-teal-300 font-semibold">x{perfectStreak} Streak</span>
+              )}
+            </span>
+            {phase === 'IDLE' && (
+              <button
+                type="button"
+                onClick={() => startLevel(levelIdx)}
+                className="arcade-btn arcade-btn-gold rounded-lg px-6 py-2 text-sm font-semibold min-h-[42px]"
+              >
+                Play Level {currentLevel.level}
+              </button>
             )}
-          </span>
-          {phase === 'IDLE' && (
-            <button
-              type="button"
-              onClick={() => startLevel(levelIdx)}
-              className="arcade-btn arcade-btn-gold rounded-lg px-6 py-2 text-sm font-semibold min-h-[42px]"
-            >
-              Play Level {currentLevel.level}
-            </button>
-          )}
-          {phase === 'PLAYING' && (
-            <button
-              type="button"
-              onClick={handleLock}
-              className="arcade-btn arcade-btn-gold rounded-lg px-6 py-2 text-sm font-semibold min-h-[42px]"
-            >
-              Lock Tier (Space)
-            </button>
-          )}
-          <span className="text-xs text-cream-muted tabular-nums">
-            Best: <strong className="text-cream">{localBest}</strong>
-          </span>
+            {phase === 'PLAYING' && (
+              <button
+                type="button"
+                onClick={handleLock}
+                className="arcade-btn arcade-btn-gold rounded-lg px-6 py-2 text-sm font-semibold min-h-[42px]"
+              >
+                Lock Tier (Space)
+              </button>
+            )}
+            <span className="text-xs text-cream-muted tabular-nums">
+              Best: <strong className="text-cream">{localBest}</strong>
+            </span>
+          </div>
         </div>
       </div>
 
       {/* Level Win / Finale / Game Over Modal */}
       {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR' || phase === 'GAME_OVER') && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0c061d]/72 p-4">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0c061d]/75 p-4">
           <div
-            className={`animate-pop-in w-full max-w-[310px] rounded-2xl border p-6 text-center shadow-2xl ${
+            className={`animate-pop-in w-full max-w-[320px] rounded-2xl border p-6 text-center shadow-2xl ${
               phase === 'GAME_OVER'
                 ? 'border-red-400/45 bg-[#2a0f24]'
                 : phase === 'ALL_CLEAR'
@@ -880,6 +1030,17 @@ export function DahiHandi({
                   : phase === 'LEVEL_WIN'
                   ? 'Replay Level'
                   : 'Play Again'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playButtonTap();
+                  onOpenLeaderboard();
+                }}
+                className="arcade-btn arcade-btn-ghost inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold text-amber-200 min-h-[38px]"
+              >
+                <Trophy className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                <span>View Leaderboard</span>
               </button>
             </div>
           </div>

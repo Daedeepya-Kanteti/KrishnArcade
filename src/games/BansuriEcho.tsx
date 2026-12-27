@@ -2,14 +2,19 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Trophy } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelSelectModal } from '../components/LevelSelectModal';
 import {
   createCourtyardRenderer,
   createFloatingFireflies,
+  createGlowSpriteTexture,
   createLanternPillar,
   createTwinklingStars,
-  setupCourtyardLights,
 } from '../three/sceneUtils';
 import {
   playButtonTap,
@@ -102,20 +107,31 @@ function createLotusPetalGeometry(): THREE.ExtrudeGeometry {
 }
 
 interface BansuriEchoProps {
+  playerName: string;
   bestStreak: number;
   levelsCleared: number;
   muted: boolean;
   onToggleMute: () => void;
   onBack: () => void;
-  onRecordRound: (deltaScore: number, streak: number, levelCleared: number) => void;
+  onSwitchPlayer: () => void;
+  onOpenLeaderboard: () => void;
+  onRecordRound: (
+    deltaScore: number,
+    streak: number,
+    levelCleared: number,
+    runScore: number
+  ) => void;
 }
 
 export function BansuriEcho({
+  playerName,
   bestStreak,
   levelsCleared,
   muted,
   onToggleMute,
   onBack,
+  onSwitchPlayer,
+  onOpenLeaderboard,
   onRecordRound,
 }: BansuriEchoProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -129,16 +145,20 @@ export function BansuriEcho({
   const [runScore, setRunScore] = useState(0);
   const [lastEarned, setLastEarned] = useState(0);
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const [callout, setCallout] = useState<{ id: number; text: string; tone: 'gold' | 'red' } | null>(null);
 
   const levelIdxRef = useRef(0);
   const phaseRef = useRef<Phase>('IDLE');
   const levelSelectOpenRef = useRef(false);
   const sequenceRef = useRef<number[]>(BANSURI_LEVELS[0].notes);
   const userStepRef = useRef(0);
+  const runScoreRef = useRef(0);
   const localBestRef = useRef(bestStreak);
   const timersRef = useRef<number[]>([]);
+  const calloutTimerRef = useRef<number | null>(null);
   const activeEnergyRef = useRef<number[]>([0, 0, 0, 0, 0]);
   const hoveredIdxRef = useRef<number | null>(null);
+  const shakeMagRef = useRef(0);
 
   const onRecordRef = useRef(onRecordRound);
   useEffect(() => {
@@ -168,6 +188,12 @@ export function BansuriEcho({
     timersRef.current.push(id);
   }, []);
 
+  const showCallout = useCallback((text: string, tone: 'gold' | 'red' = 'gold') => {
+    setCallout({ id: Date.now() + Math.random(), text, tone });
+    if (calloutTimerRef.current !== null) window.clearTimeout(calloutTimerRef.current);
+    calloutTimerRef.current = window.setTimeout(() => setCallout(null), 960);
+  }, []);
+
   const sceneApiRef = useRef<{
     triggerPetalFx: (idx: number) => void;
     spawnWinBurst: (isFinale?: boolean) => void;
@@ -190,7 +216,7 @@ export function BansuriEcho({
       const noteOnMs = Math.max(260, stepMs - 165);
 
       lvl.notes.forEach((petalIdx, i) => {
-        const startDelay = 480 + i * stepMs;
+        const startDelay = 420 + i * stepMs;
         schedule(() => {
           setActiveIdx(petalIdx);
           activeEnergyRef.current[petalIdx] = 1.0;
@@ -206,7 +232,7 @@ export function BansuriEcho({
         setActiveIdx(null);
         phaseRef.current = 'USER_TURN';
         setPhase('USER_TURN');
-      }, 480 + lvl.notes.length * stepMs + 140);
+      }, 420 + lvl.notes.length * stepMs + 140);
     },
     [clearTimers, schedule]
   );
@@ -215,6 +241,7 @@ export function BansuriEcho({
     (idx: number, resetRunScore = false) => {
       playButtonTap();
       if (resetRunScore) {
+        runScoreRef.current = 0;
         setRunScore(0);
         setStreak(0);
       }
@@ -246,7 +273,10 @@ export function BansuriEcho({
       const seq = sequenceRef.current;
       if (petalIdx !== seq[userStepRef.current]) {
         clearTimers();
+        shakeMagRef.current = 0.24;
         playCaughtSound();
+        showCallout('Melody broken!', 'red');
+        onRecordRef.current(0, streak, levelIdxRef.current, runScoreRef.current);
         phaseRef.current = 'GAME_OVER';
         setPhase('GAME_OVER');
         return;
@@ -256,6 +286,9 @@ export function BansuriEcho({
       if (nextStep < seq.length) {
         userStepRef.current = nextStep;
         setUserStep(nextStep);
+        if (nextStep >= 2) {
+          showCallout(`+${nextStep * 5} ${PETALS[petalIdx].label}!`, 'gold');
+        }
         return;
       }
 
@@ -264,64 +297,116 @@ export function BansuriEcho({
       const isFinale = levelIdxRef.current === BANSURI_LEVELS.length - 1;
       const noteCount = lvl.notes.length;
       const earned = 60 + lvl.level * 25 + noteCount * 15 + (isFinale ? 250 : 0);
+      const nextTotal = runScoreRef.current + earned;
+      runScoreRef.current = nextTotal;
       setStreak(noteCount);
       setLastEarned(earned);
-      setRunScore((s) => s + earned);
+      setRunScore(nextTotal);
       if (noteCount > localBestRef.current) {
         localBestRef.current = noteCount;
         setLocalBest(noteCount);
       }
 
+      shakeMagRef.current = isFinale ? 0.34 : 0.16;
+      showCallout(isFinale ? `RAAG MASTER! +${earned}` : `PERFECT! +${earned}`, 'gold');
       sceneApiRef.current?.spawnWinBurst(isFinale);
       if (isFinale) {
         schedule(() => sceneApiRef.current?.spawnWinBurst(true), 320);
       }
       schedule(() => playVictoryCelebration(), 100);
-      onRecordRef.current(earned, noteCount, lvl.level);
+      onRecordRef.current(earned, noteCount, lvl.level, nextTotal);
 
       const nextPhase: Phase = isFinale ? 'ALL_CLEAR' : 'LEVEL_WIN';
       phaseRef.current = nextPhase;
       setPhase(nextPhase);
     },
-    [clearTimers, schedule]
+    [clearTimers, schedule, showCallout, streak]
   );
 
-  // Mount isolated Three.js 3D Floating Lotus Mandala over reflective pool
+  // Mount isolated Three.js 3D Floating Lotus Mandala over reflective moonlit pool
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    const studio = createCourtyardRenderer(container, 0x0f102c, 0.032);
+    const FOG_COLOR = 0x070a20;
+    const studio = createCourtyardRenderer(container, FOG_COLOR, 0.044);
     const { renderer, scene, isSoftwareGl } = studio;
 
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.24;
+    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    scene.environmentIntensity = 0.25;
+
     const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-    const baseCam = new THREE.Vector3(0, 6.9, 6.2);
+    const baseCam = new THREE.Vector3(0, 6.7, 6.6);
+    const lookTarget = new THREE.Vector3(0, 0.18, 0.12);
+
+    // Hardware-WebGL bloom pass for glowing lotus petals, flute, lanterns & diyas
+    let composer: EffectComposer | null = null;
+    let bloomPass: UnrealBloomPass | null = null;
+    if (!isSoftwareGl) {
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.5, 0.55, 0.78);
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
+    }
 
     const updateFit = () => {
       const w = Math.max(1, container.clientWidth);
       const h = Math.max(1, container.clientHeight);
       studio.resize(w, h, camera);
+      if (composer) composer.setSize(w, h);
+      if (bloomPass) bloomPass.resolution.set(w, h);
       const aspect = w / h;
       const pull = aspect < 1.15 ? 1.15 / Math.max(0.55, aspect) : 1.0;
-      baseCam.set(0, 6.9 * pull, 6.4 * pull);
+      baseCam.set(0, 6.7 * pull, 6.6 * pull);
       camera.position.copy(baseCam);
-      camera.lookAt(0, 0.2, 0.15);
+      camera.lookAt(lookTarget);
     };
     updateFit();
 
-    setupCourtyardLights(scene, isSoftwareGl, 7);
-    const stars = createTwinklingStars(scene, 140, 15, 32);
-    const fireflies = createFloatingFireflies(scene, 26, 6.5, 0.5, 3.6, 6.5);
+    // Moody midnight-indigo lighting + cool moonlight + warm lantern & flute PointLights
+    const hemi = new THREE.HemisphereLight(0x4f68c8, 0x1e1130, 0.28);
+    scene.add(hemi);
+
+    const moonKey = new THREE.DirectionalLight(0xa5bfff, 0.92);
+    moonKey.position.set(-7, 13, 6);
+    if (!isSoftwareGl) {
+      moonKey.castShadow = true;
+      moonKey.shadow.mapSize.width = 2048;
+      moonKey.shadow.mapSize.height = 2048;
+      moonKey.shadow.camera.near = 1;
+      moonKey.shadow.camera.far = 36;
+      moonKey.shadow.camera.left = -9;
+      moonKey.shadow.camera.right = 9;
+      moonKey.shadow.camera.top = 9;
+      moonKey.shadow.camera.bottom = -9;
+      moonKey.shadow.bias = -0.0005;
+      moonKey.shadow.normalBias = 0.02;
+    }
+    scene.add(moonKey);
+
+    const rimLight = new THREE.DirectionalLight(0x2dd4bf, 0.48);
+    rimLight.position.set(7, 5, -7);
+    scene.add(rimLight);
+
+    const stars = createTwinklingStars(scene, 180, 15, 36);
+    const fireflies = createFloatingFireflies(scene, 34, 7.2, 0.4, 3.8, 7.2);
+    const glowTex = createGlowSpriteTexture();
 
     // Dark reflective courtyard pool water surface
     const pool = new THREE.Mesh(
-      new THREE.CircleGeometry(6.8, 36),
+      new THREE.CircleGeometry(6.9, 40),
       new THREE.MeshStandardMaterial({
-        color: 0x0c2438,
-        roughness: 0.12,
-        metalness: 0.62,
-        emissive: 0x062030,
-        emissiveIntensity: 0.45,
+        color: 0x071b2d,
+        roughness: 0.1,
+        metalness: 0.72,
+        emissive: 0x041524,
+        emissiveIntensity: 0.35,
       })
     );
     pool.rotation.x = -Math.PI / 2;
@@ -331,33 +416,88 @@ export function BansuriEcho({
 
     // Stepped circular sandstone pool rim
     const rimStone = new THREE.Mesh(
-      new THREE.TorusGeometry(6.9, 0.34, 8, 36),
+      new THREE.TorusGeometry(6.95, 0.36, 8, 40),
       new THREE.MeshStandardMaterial({
-        color: 0x9a643d,
-        roughness: 0.82,
+        color: 0x7c4e2f,
+        roughness: 0.85,
         metalness: 0.08,
         flatShading: true,
       })
     );
     rimStone.rotation.x = Math.PI / 2;
     rimStone.position.y = -0.42;
+    rimStone.receiveShadow = true;
     scene.add(rimStone);
 
-    // Outer twilight terrace extending into fog
+    // Outer twilight terrace fading smoothly into deep fog
     const outerFloor = new THREE.Mesh(
-      new THREE.RingGeometry(7.0, 32, 32),
-      new THREE.MeshStandardMaterial({ color: 0x160e33, roughness: 0.95 })
+      new THREE.RingGeometry(7.0, 42, 36),
+      new THREE.MeshStandardMaterial({ color: 0x090b22, roughness: 0.95 })
     );
     outerFloor.rotation.x = -Math.PI / 2;
     outerFloor.position.y = -0.58;
     scene.add(outerFloor);
 
-    // 4 Glowing lantern pillars around the pool edge
+    // 4 Glowing lantern pillars with warm PointLights & additive halo sprites
+    const lanternLights: Array<{ light: THREE.PointLight; sprite: THREE.Sprite; phase: number }> = [];
     [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach((a, i) => {
-      const p = createLanternPillar(2.3, i % 2 === 0);
-      p.position.set(Math.cos(a + Math.PI / 4) * 7.2, -0.55, Math.sin(a + Math.PI / 4) * 7.2);
+      const lx = Math.cos(a + Math.PI / 4) * 7.15;
+      const lz = Math.sin(a + Math.PI / 4) * 7.15;
+      const p = createLanternPillar(2.35, false);
+      p.position.set(lx, -0.55, lz);
       scene.add(p);
+
+      const light = new THREE.PointLight(0xffb454, 4.6, 13, 1.8);
+      light.position.set(lx, 1.7, lz);
+      scene.add(light);
+
+      const halo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTex,
+          color: 0xffc66b,
+          transparent: true,
+          opacity: 0.78,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      halo.position.set(lx, 1.7, lz);
+      halo.scale.set(2.3, 2.3, 1);
+      scene.add(halo);
+      lanternLights.push({ light, sprite: halo, phase: i * 1.7 });
     });
+
+    // 8 floating oil diyas ringing the pool rim
+    const diyaHaloSprites: Array<{ sprite: THREE.Sprite; phase: number }> = [];
+    const diyaGeo = new THREE.CylinderGeometry(0.14, 0.08, 0.09, 7);
+    const diyaMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.78, flatShading: true });
+    const flameGeo = new THREE.ConeGeometry(0.055, 0.14, 5);
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const dx = Math.cos(a) * 6.95;
+      const dz = Math.sin(a) * 6.95;
+      const bowl = new THREE.Mesh(diyaGeo, diyaMat);
+      bowl.position.set(dx, -0.1, dz);
+      const flame = new THREE.Mesh(flameGeo, flameMat);
+      flame.position.set(dx, 0.02, dz);
+      scene.add(bowl, flame);
+
+      const hs = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTex,
+          color: 0xfb923c,
+          transparent: true,
+          opacity: 0.7,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      hs.position.set(dx, 0.08, dz);
+      hs.scale.set(0.88, 0.88, 1);
+      scene.add(hs);
+      diyaHaloSprites.push({ sprite: hs, phase: i * 0.9 });
+    }
 
     // Floating golden lotus ring base
     const mandalaGroup = new THREE.Group();
@@ -366,9 +506,9 @@ export function BansuriEcho({
     const ringMat = new THREE.MeshStandardMaterial({
       color: 0xf59e0b,
       roughness: 0.25,
-      metalness: 0.82,
+      metalness: 0.85,
       emissive: 0xd97706,
-      emissiveIntensity: 0.35,
+      emissiveIntensity: 0.45,
       flatShading: true,
     });
     const baseRing = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.09, 8, 28), ringMat);
@@ -377,25 +517,25 @@ export function BansuriEcho({
     mandalaGroup.add(baseRing);
 
     const outerHaloRing = new THREE.Mesh(
-      new THREE.TorusGeometry(3.45, 0.045, 6, 36),
+      new THREE.TorusGeometry(3.45, 0.048, 6, 36),
       new THREE.MeshStandardMaterial({
         color: 0x2dd4bf,
-        emissive: 0x0d9488,
-        emissiveIntensity: 0.65,
-        roughness: 0.3,
+        emissive: 0x14b8a6,
+        emissiveIntensity: 0.9,
+        roughness: 0.28,
       })
     );
     outerHaloRing.rotation.x = Math.PI / 2;
     outerHaloRing.position.y = -0.45;
     scene.add(outerHaloRing);
 
-    // Central golden lotus medallion + hovering low-poly Bansuri flute
+    // Central golden lotus medallion + hovering low-poly Bansuri flute with warm halo
     const centerPod = new THREE.Mesh(
       new THREE.CylinderGeometry(0.92, 0.72, 0.26, 10),
       new THREE.MeshStandardMaterial({
         color: 0x1e1442,
-        roughness: 0.45,
-        metalness: 0.4,
+        roughness: 0.42,
+        metalness: 0.45,
         flatShading: true,
       })
     );
@@ -407,14 +547,32 @@ export function BansuriEcho({
     centerRim.position.y = 0.16;
     mandalaGroup.add(centerRim);
 
+    const fluteLight = new THREE.PointLight(0xfcd34d, 4.2, 10, 1.8);
+    fluteLight.position.set(0, 1.25, 0);
+    mandalaGroup.add(fluteLight);
+
+    const fluteHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xfcd34d,
+        transparent: true,
+        opacity: 0.65,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    fluteHalo.position.set(0, 0.66, 0);
+    fluteHalo.scale.set(2.4, 2.4, 1);
+    mandalaGroup.add(fluteHalo);
+
     const fluteGroup = new THREE.Group();
     fluteGroup.position.y = 0.66;
     const bambooMat = new THREE.MeshStandardMaterial({
-      color: 0xd97706,
-      emissive: 0xb45309,
-      emissiveIntensity: 0.35,
-      roughness: 0.35,
-      metalness: 0.35,
+      color: 0xf59e0b,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.52,
+      roughness: 0.3,
+      metalness: 0.4,
       flatShading: true,
     });
     const fluteShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.072, 1.5, 8), bambooMat);
@@ -429,11 +587,12 @@ export function BansuriEcho({
     fluteGroup.rotation.z = 0.22;
     mandalaGroup.add(fluteGroup);
 
-    // 5 Sculpted Low-Poly Interactive Lotus Petals
+    // 5 Sculpted Low-Poly Interactive Lotus Petals with additive glow halos
     const petalGeo = createLotusPetalGeometry();
     const petalMeshes: THREE.Mesh[] = [];
     const petalPivots: THREE.Group[] = [];
     const petalMats: THREE.MeshStandardMaterial[] = [];
+    const petalHalos: THREE.Sprite[] = [];
 
     PETALS.forEach((p, i) => {
       const angle = (i / 5) * Math.PI * 2;
@@ -444,22 +603,37 @@ export function BansuriEcho({
       const mat = new THREE.MeshStandardMaterial({
         color: p.color,
         emissive: p.emissive,
-        emissiveIntensity: 0.22,
+        emissiveIntensity: 0.3,
         roughness: 0.34,
         metalness: 0.22,
         flatShading: true,
       });
 
       const mesh = new THREE.Mesh(petalGeo, mat);
-      mesh.rotation.y = Math.PI; // point outward along -Z in local frame
+      mesh.rotation.y = Math.PI;
       mesh.castShadow = true;
       mesh.userData = { petalIndex: i };
       pivot.add(mesh);
+
+      const halo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTex,
+          color: p.emissive,
+          transparent: true,
+          opacity: 0.32,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      halo.position.set(0, 0.35, -1.15);
+      halo.scale.set(2.2, 2.2, 1);
+      pivot.add(halo);
 
       mandalaGroup.add(pivot);
       petalPivots.push(pivot);
       petalMeshes.push(mesh);
       petalMats.push(mat);
+      petalHalos.push(halo);
     });
 
     // Dynamic ripple rings & golden spark particles
@@ -478,7 +652,7 @@ export function BansuriEcho({
         depthWrite: false,
       });
       const r = new THREE.Mesh(rippleGeo, mat);
-      r.position.set(x, -0.5, z);
+      r.position.set(x, -0.49, z);
       r.scale.setScalar(startScale);
       scene.add(r);
       ripples.push({ mesh: r, life: 0, maxLife: 0.9, startScale });
@@ -514,7 +688,7 @@ export function BansuriEcho({
         const pz = -Math.cos(a) * 2.0;
         spawnRipple(px, pz, 0xfcd34d, 0.5);
         spawnRipple(px, pz, PETALS[idx].emissive, 0.35);
-        spawnSparks(px, 0.6, pz, 10, PETALS[idx].emissive);
+        spawnSparks(px, 0.6, pz, 12, PETALS[idx].emissive);
       },
       spawnWinBurst: (isFinale = false) => {
         spawnRipple(0, 0, 0xfcd34d, 1.4);
@@ -522,14 +696,14 @@ export function BansuriEcho({
           spawnRipple(0, 0, 0x2dd4bf, 0.9);
           spawnRipple(0, 0, 0xf472b6, 0.6);
           spawnSparks(0, 0.8, 0, 62, 0xfcd34d);
-          spawnSparks(0, 1.1, 0, 28, 0x2dd4bf);
+          spawnSparks(0, 1.1, 0, 32, 0x2dd4bf);
         } else {
-          spawnSparks(0, 0.7, 0, 36, 0xfcd34d);
+          spawnSparks(0, 0.7, 0, 40, 0xfcd34d);
+          spawnSparks(0, 0.9, 0, 16, 0xfb923c);
         }
       },
     };
 
-    // 3D Raycasting for hover & click/tap on the sculpted lotus petals
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
@@ -571,12 +745,23 @@ export function BansuriEcho({
       stars.update(elapsed);
       fireflies.update(elapsed, dt);
 
-      // Gentle floating motion of the lotus ring & hovering flute
       mandalaGroup.position.y = Math.sin(elapsed * 1.4) * 0.08;
       fluteGroup.rotation.y = elapsed * 0.8;
       fluteGroup.position.y = 0.66 + Math.sin(elapsed * 2.1) * 0.09;
+      fluteLight.intensity = 3.9 + Math.sin(elapsed * 2.6) * 0.7;
+      const fhScale = 2.25 + Math.sin(elapsed * 2.2) * 0.25;
+      fluteHalo.scale.set(fhScale, fhScale, 1);
 
-      // Smoothly lift & glow active/hovered lotus petals
+      lanternLights.forEach((l) => {
+        const flick = 1 + Math.sin(elapsed * 3.8 + l.phase) * 0.1 + Math.cos(elapsed * 7.1 + l.phase) * 0.04;
+        l.light.intensity = 4.6 * flick;
+        l.sprite.scale.setScalar(2.3 * flick);
+      });
+      diyaHaloSprites.forEach((d) => {
+        const f = 0.84 + Math.sin(elapsed * 5.2 + d.phase) * 0.14;
+        d.sprite.scale.setScalar(f);
+      });
+
       for (let i = 0; i < 5; i++) {
         activeEnergyRef.current[i] = Math.max(0, activeEnergyRef.current[i] - dt * 2.2);
         const e = activeEnergyRef.current[i];
@@ -594,10 +779,15 @@ export function BansuriEcho({
           12,
           dt
         );
-        petalMats[i].emissiveIntensity = 0.22 + e * 2.1 + (hoverLift > 0 ? 0.35 : 0);
+        petalMats[i].emissiveIntensity = 0.3 + e * 2.2 + (hoverLift > 0 ? 0.45 : 0);
+        const hs = 1.9 + e * 1.45 + (hoverLift > 0 ? 0.45 : 0);
+        petalHalos[i].scale.set(hs, hs, 1);
+        (petalHalos[i].material as THREE.SpriteMaterial).opacity = Math.min(
+          0.95,
+          0.26 + e * 0.65 + (hoverLift > 0 ? 0.16 : 0)
+        );
       }
 
-      // Expanding golden ripple rings
       for (let i = ripples.length - 1; i >= 0; i--) {
         const r = ripples[i];
         r.life += dt;
@@ -612,7 +802,6 @@ export function BansuriEcho({
         (r.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.88;
       }
 
-      // Rising golden sparks
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
         s.life += dt;
@@ -631,7 +820,20 @@ export function BansuriEcho({
         (s.mesh.material as THREE.MeshBasicMaterial).opacity = t;
       }
 
-      renderer.render(scene, camera);
+      if (shakeMagRef.current > 0.004) {
+        shakeMagRef.current *= Math.exp(-10 * dt);
+        camera.position.set(
+          baseCam.x + (Math.random() - 0.5) * shakeMagRef.current,
+          baseCam.y + (Math.random() - 0.5) * shakeMagRef.current,
+          baseCam.z
+        );
+      } else {
+        camera.position.copy(baseCam);
+      }
+      camera.lookAt(lookTarget);
+
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
       frameId = studio.scheduleNext(tick);
     };
 
@@ -640,6 +842,7 @@ export function BansuriEcho({
     return () => {
       studio.cancelFrame(frameId);
       clearTimers();
+      if (calloutTimerRef.current !== null) window.clearTimeout(calloutTimerRef.current);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
@@ -653,6 +856,9 @@ export function BansuriEcho({
       });
       rippleGeo.dispose();
       sparkGeo.dispose();
+      if (composer) composer.dispose();
+      if (bloomPass) bloomPass.dispose();
+      glowTex.dispose();
       sceneApiRef.current = null;
       studio.dispose();
     };
@@ -698,72 +904,94 @@ export function BansuriEcho({
       : `Melody broken on note ${userStep + 1} of ${noteTotal}`;
 
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-[#0f102c] flex flex-col">
-      <div ref={mountRef} className="absolute inset-0 z-0" />
-
-      <div className="relative z-10 pointer-events-none">
-        <div className="pointer-events-auto">
-          <GameHeader
-            title="Bansuri Echo 3D"
-            hint={`${currentLevel.title} · Echo ${noteTotal} lotus notes (click petals or keys 1–5)`}
-            statLabel="Best"
-            statValue={localBest}
-            secondaryLabel="Level"
-            secondaryValue={`${currentLevel.level} / ${BANSURI_LEVELS.length}`}
-            muted={muted}
-            onToggleMute={onToggleMute}
-            onOpenLevels={() => {
-              clearTimers();
-              setLevelSelectOpen(true);
-            }}
-            onBack={() => {
-              clearTimers();
-              onBack();
-            }}
-          />
-        </div>
+    <div className="relative w-full h-screen overflow-hidden bg-[#070a20] flex flex-col">
+      {/* Slim Non-Overlapping Top Bar */}
+      <div className="relative z-20 shrink-0">
+        <GameHeader
+          compact
+          title="Bansuri Echo 3D"
+          hint={`${currentLevel.title} · Echo ${noteTotal} lotus notes (click petals or keys 1–5)`}
+          statLabel="Best"
+          statValue={localBest}
+          secondaryLabel="Level"
+          secondaryValue={`${currentLevel.level} / ${BANSURI_LEVELS.length}`}
+          playerName={playerName}
+          muted={muted}
+          onToggleMute={onToggleMute}
+          onSwitchPlayer={() => {
+            clearTimers();
+            onSwitchPlayer();
+          }}
+          onOpenLeaderboard={() => {
+            clearTimers();
+            onOpenLeaderboard();
+          }}
+          onOpenLevels={() => {
+            clearTimers();
+            setLevelSelectOpen(true);
+          }}
+          onBack={() => {
+            clearTimers();
+            onBack();
+          }}
+        />
       </div>
 
-      <div className="flex-1 pointer-events-none" />
+      {/* Dedicated Unobstructed 3D Lotus Pool Viewport */}
+      <div className="relative flex-1 min-h-0">
+        <div ref={mountRef} className="absolute inset-0 z-0" />
 
-      {/* Compact Bottom Dock */}
-      <div className="relative z-10 w-full px-3 pb-4 flex flex-col items-center gap-2 pointer-events-none">
-        <p className="text-xs font-medium text-amber-100/95 bg-[#110c2d]/85 border border-teal-300/25 rounded-md px-3 py-1">
-          {statusText}
-        </p>
+        {/* Floating Feedback Callout */}
+        {callout && (
+          <div
+            key={callout.id}
+            className={`pointer-events-none absolute left-1/2 top-8 z-20 font-display text-xl sm:text-2xl font-bold whitespace-nowrap drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] animate-callout ${
+              callout.tone === 'red' ? 'text-red-300' : 'text-amber-200'
+            }`}
+          >
+            {callout.text}
+          </div>
+        )}
 
-        <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-300/30 bg-[#181038]/92 px-3 py-2 shadow-2xl">
-          {phase === 'IDLE' ? (
-            <button
-              type="button"
-              onClick={() => startLevel(levelIdx)}
-              className="arcade-btn arcade-btn-gold rounded-lg px-6 py-2 text-sm font-semibold min-h-[42px]"
-            >
-              Play Level {currentLevel.level}
-            </button>
-          ) : (
-            <div className="flex items-center gap-1.5">
-              {PETALS.map((p) => (
-                <button
-                  key={p.index}
-                  type="button"
-                  onClick={() => handlePetalInput(p.index)}
-                  disabled={phase !== 'USER_TURN'}
-                  className="arcade-btn flex flex-col items-center justify-center rounded-lg border px-3 py-1.5 min-w-[46px] min-h-[44px] text-xs font-semibold text-white transition-transform disabled:opacity-60"
-                  style={{
-                    backgroundColor: activeIdx === p.index ? p.cssColor : 'rgba(26,18,58,0.9)',
-                    borderColor: p.cssColor,
-                  }}
-                >
-                  <span>{p.label}</span>
-                  <span className="text-[10px] opacity-80">{p.keyHint}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          <span className="text-xs text-cream-muted tabular-nums px-2">
-            Score: <strong className="text-amber-300">{runScore}</strong>
-          </span>
+        {/* Compact Bottom Control Dock */}
+        <div className="absolute inset-x-0 bottom-0 z-10 w-full px-3 pb-3 sm:pb-4 flex flex-col items-center gap-1.5 pointer-events-none">
+          <p className="text-xs font-medium text-amber-100/95 bg-[#100b2a]/88 border border-teal-300/25 rounded-md px-3 py-1">
+            {statusText}
+          </p>
+
+          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-300/30 bg-[#181038]/92 px-3 py-2 shadow-2xl">
+            {phase === 'IDLE' ? (
+              <button
+                type="button"
+                onClick={() => startLevel(levelIdx)}
+                className="arcade-btn arcade-btn-gold rounded-lg px-6 py-2 text-sm font-semibold min-h-[42px]"
+              >
+                Play Level {currentLevel.level}
+              </button>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                {PETALS.map((p) => (
+                  <button
+                    key={p.index}
+                    type="button"
+                    onClick={() => handlePetalInput(p.index)}
+                    disabled={phase !== 'USER_TURN'}
+                    className="arcade-btn flex flex-col items-center justify-center rounded-lg border px-3 py-1.5 min-w-[46px] min-h-[44px] text-xs font-semibold text-white transition-transform disabled:opacity-60"
+                    style={{
+                      backgroundColor: activeIdx === p.index ? p.cssColor : 'rgba(26,18,58,0.9)',
+                      borderColor: p.cssColor,
+                    }}
+                  >
+                    <span>{p.label}</span>
+                    <span className="text-[10px] opacity-80">{p.keyHint}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <span className="text-xs text-cream-muted tabular-nums px-2">
+              Score: <strong className="text-amber-300">{runScore}</strong>
+            </span>
+          </div>
         </div>
       </div>
 
@@ -771,7 +999,7 @@ export function BansuriEcho({
       {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR' || phase === 'GAME_OVER') && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0c061d]/75 p-4">
           <div
-            className={`animate-pop-in w-full max-w-[310px] rounded-2xl border p-6 text-center shadow-2xl ${
+            className={`animate-pop-in w-full max-w-[320px] rounded-2xl border p-6 text-center shadow-2xl ${
               phase === 'GAME_OVER'
                 ? 'border-red-400/45 bg-[#2a0f24]'
                 : phase === 'ALL_CLEAR'
@@ -818,6 +1046,17 @@ export function BansuriEcho({
                   : phase === 'LEVEL_WIN'
                   ? 'Replay Level'
                   : 'Play Again'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playButtonTap();
+                  onOpenLeaderboard();
+                }}
+                className="arcade-btn arcade-btn-ghost inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold text-amber-200 min-h-[38px]"
+              >
+                <Trophy className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                <span>View Leaderboard</span>
               </button>
             </div>
           </div>
