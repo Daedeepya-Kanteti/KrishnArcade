@@ -137,8 +137,12 @@ export function loadLeaderboard(): LeaderboardStore {
       saveLeaderboard(seeded);
       return seeded;
     }
-    const parsed = JSON.parse(raw) as Partial<LeaderboardStore>;
+    const parsedRaw: unknown = JSON.parse(raw);
     const seed = buildSeedStore();
+    if (!parsedRaw || typeof parsedRaw !== 'object' || Array.isArray(parsedRaw)) {
+      return seed;
+    }
+    const parsed = parsedRaw as Partial<LeaderboardStore>;
     return {
       festival: sortEntries(isValidEntryArray(parsed.festival) ? parsed.festival : seed.festival),
       makhan: sortEntries(isValidEntryArray(parsed.makhan) ? parsed.makhan : seed.makhan),

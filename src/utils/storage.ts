@@ -59,11 +59,17 @@ function sanitizeStats(parsed: Partial<ArcadeStats> | null | undefined): ArcadeS
   };
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 function loadPlayerMap(): Record<string, ArcadeStats> {
   try {
     const raw = localStorage.getItem(PLAYER_STATS_KEY);
     if (!raw) return {};
-    return JSON.parse(raw) as Record<string, ArcadeStats>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isPlainObject(parsed)) return {};
+    return parsed as Record<string, ArcadeStats>;
   } catch {
     return {};
   }
@@ -91,7 +97,9 @@ function loadProfileNames(): Record<string, string> {
   try {
     const raw = localStorage.getItem(PROFILE_NAMES_KEY);
     if (!raw) return {};
-    return JSON.parse(raw) as Record<string, string>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isPlainObject(parsed)) return {};
+    return parsed as Record<string, string>;
   } catch {
     return {};
   }
@@ -106,43 +114,56 @@ function saveProfileNames(names: Record<string, string>): void {
 }
 
 export function rememberPlayerProfile(playerName: string): void {
-  const clean = playerName.trim().replace(/\s+/g, ' ').slice(0, 20);
-  if (!clean) return;
-  const id = normalizePlayerId(clean);
-  if (!id || id === GUEST_PLAYER_ID) return;
-  const names = loadProfileNames();
-  names[id] = clean;
-  saveProfileNames(names);
+  try {
+    if (typeof playerName !== 'string') return;
+    const clean = playerName.trim().replace(/\s+/g, ' ').slice(0, 20);
+    if (!clean) return;
+    const id = normalizePlayerId(clean);
+    if (!id || id === GUEST_PLAYER_ID) return;
+    const names = loadProfileNames();
+    names[id] = clean;
+    saveProfileNames(names);
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export function listSavedPlayers(): SavedPlayerProfile[] {
-  const map = loadPlayerMap();
-  const names = loadProfileNames();
-  const ids = new Set<string>([...Object.keys(map), ...Object.keys(names)]);
-  const list: SavedPlayerProfile[] = [];
-  ids.forEach((id) => {
-    if (!id || id === GUEST_PLAYER_ID) return;
-    const st = sanitizeStats(map[id]);
-    const displayName =
-      names[id] || id.charAt(0).toUpperCase() + id.slice(1);
-    const totalLevels =
-      st.makhanLevelsCleared +
-      st.kaliyaLevelsCleared +
-      st.dahiLevelsCleared +
-      st.gokulLevelsCleared +
-      st.matkaLevelsCleared;
-    list.push({
-      id,
-      name: displayName,
-      festivalScore: st.festivalScore,
-      totalLevels,
+  try {
+    const map = loadPlayerMap();
+    const names = loadProfileNames();
+    const ids = new Set<string>([...Object.keys(map), ...Object.keys(names)]);
+    const list: SavedPlayerProfile[] = [];
+    ids.forEach((id) => {
+      if (!id || id === GUEST_PLAYER_ID) return;
+      const entry = map[id];
+      const st = sanitizeStats(isPlainObject(entry) ? (entry as Partial<ArcadeStats>) : null);
+      const rawName = names[id];
+      const displayName =
+        typeof rawName === 'string' && rawName.trim().length > 0
+          ? rawName.trim()
+          : id.charAt(0).toUpperCase() + id.slice(1);
+      const totalLevels =
+        st.makhanLevelsCleared +
+        st.kaliyaLevelsCleared +
+        st.dahiLevelsCleared +
+        st.gokulLevelsCleared +
+        st.matkaLevelsCleared;
+      list.push({
+        id,
+        name: displayName,
+        festivalScore: st.festivalScore,
+        totalLevels,
+      });
     });
-  });
-  return list.sort((a, b) => {
-    if (b.festivalScore !== a.festivalScore) return b.festivalScore - a.festivalScore;
-    if (b.totalLevels !== a.totalLevels) return b.totalLevels - a.totalLevels;
-    return a.name.localeCompare(b.name);
-  });
+    return list.sort((a, b) => {
+      if (b.festivalScore !== a.festivalScore) return b.festivalScore - a.festivalScore;
+      if (b.totalLevels !== a.totalLevels) return b.totalLevels - a.totalLevels;
+      return a.name.localeCompare(b.name);
+    });
+  } catch {
+    return [];
+  }
 }
 
 export function loadStats(playerName?: string | null): ArcadeStats {
