@@ -6,7 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { Trophy } from 'lucide-react';
+import { Trophy, X } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelSelectModal } from '../components/LevelSelectModal';
 import {
@@ -178,6 +178,11 @@ export function DahiHandi({
 
   const [levelIdx, setLevelIdx] = useState(0);
   const [phase, setPhase] = useState<Phase>('IDLE');
+  const [resultDismissed, setResultDismissed] = useState(false);
+
+  useEffect(() => {
+    setResultDismissed(false);
+  }, [phase, levelIdx]);
   const [levelSelectOpen, setLevelSelectOpen] = useState(false);
   const [tierCount, setTierCount] = useState(0);
   const [score, setScore] = useState(0);
@@ -979,10 +984,10 @@ export function DahiHandi({
       </div>
 
       {/* Level Win / Finale / Game Over Modal */}
-      {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR' || phase === 'GAME_OVER') && (
+      {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR' || phase === 'GAME_OVER') && !resultDismissed && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0c061d]/75 p-4">
           <div
-            className={`animate-pop-in w-full max-w-[320px] rounded-2xl border p-6 text-center shadow-2xl ${
+            className={`relative animate-pop-in w-full max-w-[320px] rounded-2xl border p-6 text-center shadow-2xl ${
               phase === 'GAME_OVER'
                 ? 'border-red-400/45 bg-[#2a0f24]'
                 : phase === 'ALL_CLEAR'
@@ -990,6 +995,18 @@ export function DahiHandi({
                 : 'border-amber-300/40 bg-[#1e1244]'
             }`}
           >
+            <button
+              type="button"
+              onClick={() => {
+                playButtonTap();
+                setResultDismissed(true);
+              }}
+              aria-label="Close result popup"
+              title="Close"
+              className="arcade-btn arcade-btn-ghost absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-lg text-cream-muted hover:text-cream"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
             <h2 className="font-display text-2xl font-bold text-cream">
               {phase === 'GAME_OVER'
                 ? 'Pyramid Toppled'

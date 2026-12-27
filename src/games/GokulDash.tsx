@@ -13,6 +13,7 @@ import {
   Play,
   Shield,
   Trophy,
+  X,
 } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelGridEntry, LevelSelectModal } from '../components/LevelSelectModal';
@@ -194,6 +195,11 @@ export function GokulDash({
     Math.min(levelsCleared, DASH_LEVELS.length - 1)
   );
   const [phase, setPhase] = useState<Phase>('IDLE');
+  const [resultDismissed, setResultDismissed] = useState(false);
+
+  useEffect(() => {
+    setResultDismissed(false);
+  }, [phase, levelIdx]);
   const [score, setScore] = useState<number>(0);
   const [localBest, setLocalBest] = useState<number>(bestScore);
   const [potsCollected, setPotsCollected] = useState<number>(0);
@@ -1264,10 +1270,10 @@ export function GokulDash({
       </div>
 
       {/* Level Win / Finale / Game Over Modal */}
-      {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR' || phase === 'GAME_OVER') && (
+      {(phase === 'LEVEL_WIN' || phase === 'ALL_CLEAR' || phase === 'GAME_OVER') && !resultDismissed && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0c061d]/75 p-4">
           <div
-            className={`animate-pop-in w-full max-w-[330px] rounded-2xl border p-6 text-center shadow-2xl ${
+            className={`relative animate-pop-in w-full max-w-[330px] rounded-2xl border p-6 text-center shadow-2xl ${
               phase === 'GAME_OVER'
                 ? 'border-red-400/45 bg-[#2a0f24]'
                 : phase === 'ALL_CLEAR'
@@ -1275,6 +1281,18 @@ export function GokulDash({
                 : 'border-amber-300/45 bg-[#1e1244]'
             }`}
           >
+            <button
+              type="button"
+              onClick={() => {
+                playButtonTap();
+                setResultDismissed(true);
+              }}
+              aria-label="Close result popup"
+              title="Close"
+              className="arcade-btn arcade-btn-ghost absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-lg text-cream-muted hover:text-cream"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
             <h2 className="font-display text-2xl font-bold text-cream">
               {phase === 'GAME_OVER'
                 ? 'Caught on the Lane!'

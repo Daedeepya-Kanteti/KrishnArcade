@@ -14,6 +14,7 @@ import {
   Clock,
   RotateCcw,
   Trophy,
+  X,
 } from 'lucide-react';
 import { GameHeader } from '../components/GameHeader';
 import { LevelSelectModal } from '../components/LevelSelectModal';
@@ -505,6 +506,11 @@ export function MakhanChor({
   const [levelEarned, setLevelEarned] = useState(0);
   const [lastMovesBonus, setLastMovesBonus] = useState(0);
   const [phase, setPhase] = useState<GamePhase>('PLAYING');
+  const [resultDismissed, setResultDismissed] = useState(false);
+
+  useEffect(() => {
+    setResultDismissed(false);
+  }, [phase, levelIdx]);
   const [levelSelectOpen, setLevelSelectOpen] = useState(false);
   const [catcherName, setCatcherName] = useState('Yashoda');
   const [caughtFlashKey, setCaughtFlashKey] = useState(0);
@@ -1771,10 +1777,10 @@ export function MakhanChor({
       </div>
 
       {/* Win / Caught / Time's Up Modal Overlay */}
-      {phase !== 'PLAYING' && (
+      {phase !== 'PLAYING' && !resultDismissed && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0c061d]/75 p-4">
           <div
-            className={`${
+            className={`relative ${
               phase === 'CAUGHT' ? 'animate-pop-in-delayed' : 'animate-pop-in'
             } w-full max-w-[310px] rounded-2xl border p-6 text-center shadow-2xl ${
               phase === 'CAUGHT'
@@ -1784,6 +1790,18 @@ export function MakhanChor({
                 : 'border-amber-300/40 bg-[#1e1244]'
             }`}
           >
+            <button
+              type="button"
+              onClick={() => {
+                playButtonTap();
+                setResultDismissed(true);
+              }}
+              aria-label="Close result popup"
+              title="Close"
+              className="arcade-btn arcade-btn-ghost absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-lg text-cream-muted hover:text-cream"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
             <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center">
               {phase === 'TIMES_UP' ? (
                 <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-orange-400/60 bg-orange-500/15 text-orange-300">
