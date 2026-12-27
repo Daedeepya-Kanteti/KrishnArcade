@@ -28,12 +28,17 @@ import {
   disposeObject3D,
 } from '../three/sceneUtils';
 import {
-  createClayWaterPotProp,
   createGuardModel,
   createKrishnaModel,
   createMakhanPotModel,
-  createSandstonePillarProp,
 } from '../three/models';
+import {
+  buildThemeEnvironment,
+  createThemedObstacle,
+  disposeThemeGroup,
+  getLevelTheme,
+  ThemeAnimItem,
+} from '../three/makhanThemes';
 import {
   playButtonTap,
   playCaughtSound,
@@ -920,9 +925,10 @@ export function MakhanChor({
     const stars = createTwinklingStars(scene, 175, 15, 34);
     const fireflies = createFloatingFireflies(scene, 32, 6.8, 0.5, 4.2, 6.8);
 
-    // Procedural radial glow texture & stone tile bump/roughness maps (zero external assets)
+    // Procedural radial glow texture & stone tile bump/roughness maps (shared across level swaps)
     const glowTex = createGlowSpriteTexture();
     const { bumpMap: stoneBump, roughnessMap: stoneRough } = createStoneTileTextures();
+    const sharedTextures = new Set<THREE.Texture>([glowTex, stoneBump, stoneRough]);
 
     const makeGlowSprite = (colorHex: number, scale: number, opacity: number): THREE.Sprite => {
       const mat = new THREE.SpriteMaterial({
@@ -951,47 +957,32 @@ export function MakhanChor({
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // Elevated temple veranda sandstone plinth
+    // Elevated room plinth (recolored per level theme)
     const boardSpan = GRID_SIZE * CELL + 0.55;
+    const plinthMat = new THREE.MeshStandardMaterial({
+      color: 0x5c3622,
+      roughness: 0.88,
+      metalness: 0.06,
+      bumpMap: stoneBump,
+      bumpScale: 0.025,
+      flatShading: true,
+    });
     const plinth = new THREE.Mesh(
       new THREE.BoxGeometry(boardSpan + 0.75, 0.56, boardSpan + 0.75),
-      new THREE.MeshStandardMaterial({
-        color: 0x5c3622,
-        roughness: 0.88,
-        metalness: 0.06,
-        bumpMap: stoneBump,
-        bumpScale: 0.025,
-        flatShading: true,
-      })
+      plinthMat
     );
     plinth.position.y = -0.285;
     plinth.receiveShadow = true;
     plinth.castShadow = true;
     scene.add(plinth);
 
-    // Carved brass rim inlay around the 6x6 playing grid
+    // Carved rim inlay around the 6x6 playing grid (recolored per level theme)
     const brassMat = new THREE.MeshStandardMaterial({
       color: 0xd97706,
       roughness: 0.32,
       metalness: 0.75,
       emissive: 0x7c2d12,
       emissiveIntensity: 0.14,
-      flatShading: true,
-    });
-    const wallStoneMat = new THREE.MeshStandardMaterial({
-      color: 0x8f5b38,
-      roughness: 0.86,
-      metalness: 0.05,
-      bumpMap: stoneBump,
-      bumpScale: 0.032,
-      flatShading: true,
-    });
-    const wallCapMat = new THREE.MeshStandardMaterial({
-      color: 0xb67b4d,
-      roughness: 0.74,
-      metalness: 0.08,
-      bumpMap: stoneBump,
-      bumpScale: 0.022,
       flatShading: true,
     });
     const rimEdges: Array<[number, number, number, number]> = [
@@ -1006,112 +997,10 @@ export function MakhanChor({
       scene.add(m);
     });
 
-    // Low sandstone parapet walls wrapping the temple veranda
-    const wallDist = boardSpan / 2 + 0.24;
-    const addParapetWall = (x: number, z: number, lenX: number, lenZ: number, height: number) => {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(lenX, height, lenZ), wallStoneMat);
-      body.position.set(x, height / 2 - 0.02, z);
-      body.castShadow = true;
-      body.receiveShadow = true;
-      scene.add(body);
-
-      const cap = new THREE.Mesh(
-        new THREE.BoxGeometry(lenX + 0.09, 0.1, lenZ + 0.09),
-        wallCapMat
-      );
-      cap.position.set(x, height + 0.03, z);
-      cap.castShadow = true;
-      cap.receiveShadow = true;
-      scene.add(cap);
-    };
-
-    // Left, right, and rear veranda walls + low front curb (never blocks tiles)
-    addParapetWall(-wallDist, 0, 0.28, boardSpan + 0.56, 0.62);
-    addParapetWall(wallDist, 0, 0.28, boardSpan + 0.56, 0.62);
-    addParapetWall(0, -wallDist, boardSpan + 0.56, 0.28, 0.72);
-    addParapetWall(0, wallDist, boardSpan + 0.56, 0.22, 0.14);
-
-    // Subtle carved battlements along rear parapet wall
-    for (let i = -2; i <= 2; i++) {
-      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.22), wallCapMat);
-      merlon.position.set(i * 1.18, 0.88, -wallDist);
-      merlon.castShadow = true;
-      scene.add(merlon);
-    }
-
-    // Heroic rear temple archway framing the butter-pot courtyard
-    const archGroup = new THREE.Group();
-    archGroup.position.set(0, 0.02, -wallDist - 0.08);
-    [-2.15, 2.15].forEach((ax) => {
-      const pillarBase = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.3, 0.58), wallCapMat);
-      pillarBase.position.set(ax, 0.15, 0);
-      pillarBase.castShadow = true;
-      archGroup.add(pillarBase);
-
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 2.55, 8), wallStoneMat);
-      shaft.position.set(ax, 1.56, 0);
-      shaft.castShadow = true;
-      archGroup.add(shaft);
-
-      const capital = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.2, 0.54), brassMat);
-      capital.position.set(ax, 2.9, 0);
-      archGroup.add(capital);
-    });
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.34, 0.44), wallCapMat);
-    lintel.position.set(0, 3.16, 0);
-    lintel.castShadow = true;
-    archGroup.add(lintel);
-
-    const lintelTrim = new THREE.Mesh(new THREE.BoxGeometry(5.26, 0.08, 0.5), brassMat);
-    lintelTrim.position.set(0, 3.37, 0);
-    archGroup.add(lintelTrim);
-
-    const archCrest = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.48, 4), brassMat);
-    archCrest.position.set(0, 3.65, 0);
-    archCrest.rotation.y = Math.PI / 4;
-    archGroup.add(archCrest);
-    scene.add(archGroup);
-
-    // Warm glowing oil diyas lining the temple veranda parapet & archway
-    const diyaFlames: Array<{ flame: THREE.Mesh; halo: THREE.Sprite; phase: number }> = [];
-    const diyaClayMat = new THREE.MeshStandardMaterial({
-      color: 0xb45309,
-      roughness: 0.72,
-      flatShading: true,
-    });
-    const diyaFlameMat = new THREE.MeshStandardMaterial({
-      color: 0xfff8dc,
-      emissive: 0xffa726,
-      emissiveIntensity: 3.1,
-      roughness: 0.2,
-    });
-    const diyaBowlGeo = new THREE.CylinderGeometry(0.11, 0.065, 0.065, 7);
-    const diyaFlameGeo = new THREE.ConeGeometry(0.048, 0.13, 5);
-
-    const addDiya = (dx: number, dy: number, dz: number, idx: number) => {
-      const bowl = new THREE.Mesh(diyaBowlGeo, diyaClayMat);
-      bowl.position.set(dx, dy, dz);
-      scene.add(bowl);
-
-      const flame = new THREE.Mesh(diyaFlameGeo, diyaFlameMat);
-      flame.position.set(dx, dy + 0.085, dz);
-      scene.add(flame);
-
-      const halo = makeGlowSprite(0xffb74d, 0.92, 0.62);
-      halo.position.set(dx, dy + 0.09, dz);
-      scene.add(halo);
-      diyaFlames.push({ flame, halo, phase: idx * 1.13 });
-    };
-
-    // Rear parapet diyas
-    [-1.4, -0.45, 0.45, 1.4].forEach((dx, i) => addDiya(dx, 0.84, -wallDist, i));
-    // Left & right parapet diyas
-    [-1.8, 0, 1.8].forEach((dz, i) => {
-      addDiya(-wallDist, 0.74, dz, i + 4);
-      addDiya(wallDist, 0.74, dz, i + 8);
-    });
-    // Archway top diyas
-    [-1.2, 1.2].forEach((dx, i) => addDiya(dx, 3.45, -wallDist - 0.04, i + 12));
+    // Dynamic themed outer environment container (rebuilt & disposed on every level change)
+    const themeGroup = new THREE.Group();
+    scene.add(themeGroup);
+    let themeAnimItems: ThemeAnimItem[] = [];
 
     // Four corner glowing lantern pillars with real PointLights & additive halo sprites
     const lanternLights: Array<{ light: THREE.PointLight; halo: THREE.Sprite; baseInt: number; phase: number }> = [];
@@ -1137,8 +1026,9 @@ export function MakhanChor({
       lanternLights.push({ light: pLight, halo, baseInt: 6.2, phase: i * 1.7 });
     });
 
-    // 6x6 clickable tile meshes with procedural stone bump & roughness maps
+    // 6x6 clickable tile meshes with procedural stone bump & roughness maps (tinted per level)
     const tileClickables: THREE.Mesh[] = [];
+    const tileMats: Array<{ mat: THREE.MeshStandardMaterial; checker: boolean }> = [];
     const visionOverlays = new Map<string, { fill: THREE.MeshStandardMaterial; border: THREE.LineBasicMaterial }>();
     const tileGeo = new THREE.BoxGeometry(CELL - 0.06, 0.12, CELL - 0.06);
     const overlayGeo = new THREE.PlaneGeometry(CELL - 0.14, CELL - 0.14);
@@ -1170,6 +1060,7 @@ export function MakhanChor({
         tile.userData = { gx, gy };
         scene.add(tile);
         tileClickables.push(tile);
+        tileMats.push({ mat: tileMat, checker });
 
         // Exact tile-bound radiant vision highlight slab + crisp glowing border
         const vMat = new THREE.MeshStandardMaterial({
@@ -1312,16 +1203,59 @@ export function MakhanChor({
     };
 
     const loadLevel = (idx: number) => {
-      // Properly dispose previous level props before rebuilding
+      // Properly dispose previous level obstacles & outer perimeter theme props
       disposeObject3D(levelGroup);
       levelGroup.clear();
       guardModels.clear();
 
-      const lvl = LEVELS[idx];
+      disposeThemeGroup(themeGroup, sharedTextures);
+      themeGroup.clear();
 
-      // Courtyard props (sandstone pillars & clay water pots)
+      const lvl = LEVELS[idx];
+      const theme = getLevelTheme(lvl.level);
+
+      // Apply full room atmosphere: fog, sky, exposure, lights, ground, plinth, rim & tiles
+      scene.background = new THREE.Color(theme.fogColor);
+      if (scene.fog instanceof THREE.FogExp2) {
+        scene.fog.color.setHex(theme.fogColor);
+        scene.fog.density = theme.fogDensity;
+      }
+      renderer.toneMappingExposure = theme.exposure;
+      hemi.color.setHex(theme.hemiSky);
+      hemi.groundColor.setHex(theme.hemiGround);
+      hemi.intensity = theme.hemiIntensity;
+      moonLight.color.setHex(theme.moonColor);
+      moonLight.intensity = theme.moonIntensity;
+      coolRim.color.setHex(theme.rimColor);
+      coolRim.intensity = theme.rimIntensity;
+
+      groundMat.color.setHex(theme.groundColor);
+      plinthMat.color.setHex(theme.plinthColor);
+      brassMat.color.setHex(theme.rimTrimColor);
+
+      tileMats.forEach(({ mat, checker }) => {
+        mat.color.setHex(checker ? theme.tileA : theme.tileB);
+        mat.roughness = theme.tileRoughness;
+        mat.metalness = theme.tileMetalness;
+      });
+
+      lanternLights.forEach((l) => {
+        l.light.color.setHex(theme.lanternColor);
+        l.baseInt = theme.lanternIntensity;
+        l.light.intensity = theme.lanternIntensity;
+        (l.halo.material as THREE.SpriteMaterial).color.setHex(theme.lanternHaloColor);
+      });
+      potLight.color.setHex(theme.potLightColor);
+      (potHalo.material as THREE.SpriteMaterial).color.setHex(theme.potHaloColor);
+
+      // Build matching perimeter environment (balustrade, garden trees, kitchen chulha, shelves, arches, braziers)
+      const built = buildThemeEnvironment(lvl.level, boardSpan, glowTex, stoneBump);
+      themeGroup.add(built.group);
+      themeAnimItems = built.animItems;
+
+      // Playable tile obstacles themed to match this room
       lvl.obstacles.forEach((o) => {
-        const prop = o.kind === 'pillar' ? createSandstonePillarProp() : createClayWaterPotProp();
+        const prop = createThemedObstacle(lvl.level, o.kind);
         const { x, z } = gridToWorld(o.x, o.y);
         prop.position.set(x, 0.02, z);
         levelGroup.add(prop);
@@ -1421,11 +1355,20 @@ export function MakhanChor({
         l.halo.scale.setScalar(2.3 * (0.94 + flick * 0.06));
       });
 
-      // Flickering parapet & archway oil diyas
-      diyaFlames.forEach((d) => {
-        const f = 0.86 + Math.sin(elapsed * 8.4 + d.phase) * 0.14 + Math.cos(elapsed * 13.1 + d.phase) * 0.06;
-        d.flame.scale.set(1, f, 1);
-        d.halo.scale.setScalar(0.86 * f + 0.12);
+      // Animate themed perimeter props (diya flames, braziers, hearth embers, swaying plants/trees)
+      themeAnimItems.forEach((item) => {
+        if (item.kind === 'flame') {
+          const f = item.baseVal + Math.sin(elapsed * item.speed + item.phase) * item.amp + Math.cos(elapsed * (item.speed * 1.6) + item.phase) * (item.amp * 0.35);
+          item.obj.scale.set(1, Math.max(0.45, f), 1);
+        } else if (item.kind === 'halo') {
+          const s = item.baseVal + Math.sin(elapsed * item.speed + item.phase) * item.amp;
+          item.obj.scale.setScalar(Math.max(0.2, s));
+        } else if (item.kind === 'emberLight') {
+          const l = item.obj as THREE.PointLight;
+          l.intensity = item.baseVal + Math.sin(elapsed * item.speed + item.phase) * item.amp;
+        } else if (item.kind === 'sway') {
+          item.obj.rotation.z = Math.sin(elapsed * item.speed + item.phase) * item.amp;
+        }
       });
 
       // Gentle butter-pot pulse, spin & radiant golden PointLight breathing
@@ -1567,6 +1510,8 @@ export function MakhanChor({
       if (bloomPass) {
         bloomPass.dispose();
       }
+      disposeThemeGroup(themeGroup, sharedTextures);
+      themeGroup.clear();
       glowTex.dispose();
       stoneBump.dispose();
       stoneRough.dispose();

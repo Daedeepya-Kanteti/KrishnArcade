@@ -50,7 +50,7 @@ export function LevelSelectModal({
       }}
       className="fixed inset-0 z-40 flex items-center justify-center bg-[#0b061c]/82 p-4"
     >
-      <div className="animate-pop-in w-full max-w-[540px] rounded-2xl border border-amber-300/35 bg-[#1a103b] p-5 sm:p-6 shadow-2xl">
+      <div className="animate-pop-in w-full max-w-[660px] rounded-2xl border border-amber-300/35 bg-[#1a103b] p-5 sm:p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-cream">
@@ -88,7 +88,7 @@ export function LevelSelectModal({
                   playButtonTap();
                   onSelect(idx);
                 }}
-                className={`arcade-btn relative flex flex-col items-center justify-center rounded-xl border px-2.5 py-3 text-center min-h-[82px] transition-all ${
+                className={`arcade-btn relative flex flex-col items-center justify-center rounded-xl border px-2 py-3 text-center min-h-[98px] transition-all ${
                   !isUnlocked
                     ? 'border-white/10 bg-[#120b28]/70 text-cream-muted/45 cursor-not-allowed'
                     : isCurrent
@@ -115,10 +115,10 @@ export function LevelSelectModal({
                     />
                   )}
                 </div>
-                <span className="mt-1.5 text-[11px] font-medium leading-tight line-clamp-1">
+                <span className="mt-1.5 text-[11px] font-medium leading-snug text-balance break-words w-full">
                   {isUnlocked ? entry.title : 'Locked'}
                 </span>
-                <span className="mt-0.5 text-[10px] text-cream-muted tabular-nums leading-none">
+                <span className="mt-1 text-[10px] text-cream-muted tabular-nums leading-none">
                   {entry.meta}
                 </span>
               </button>
