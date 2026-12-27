@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX, RotateCcw } from 'lucide-react';
 import { FestiveBackdrop } from './components/FestiveBackdrop';
 import {
@@ -11,7 +11,13 @@ import {
 import { MakhanChor } from './games/MakhanChor';
 import { BansuriEcho } from './games/BansuriEcho';
 import { DahiHandi } from './games/DahiHandi';
-import { isMutedState, playButtonTap, setMutedState } from './utils/sound';
+import {
+  isMutedState,
+  playButtonTap,
+  setMutedState,
+  startAmbientMusic,
+  stopAmbientMusic,
+} from './utils/sound';
 import { ArcadeStats, loadStats, resetStats, saveStats } from './utils/storage';
 
 type View = 'hub' | 'makhan' | 'bansuri' | 'dahi';
@@ -21,10 +27,32 @@ export default function App() {
   const [muted, setMuted] = useState<boolean>(() => isMutedState());
   const [stats, setStats] = useState<ArcadeStats>(() => loadStats());
   const [confirmReset, setConfirmReset] = useState(false);
+  const audioUnlockedRef = useRef(false);
+
+  // Gently start ambient bansuri music after the player's first interaction
+  useEffect(() => {
+    const unlock = () => {
+      if (audioUnlockedRef.current) return;
+      audioUnlockedRef.current = true;
+      if (!isMutedState()) {
+        startAmbientMusic();
+      }
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      stopAmbientMusic();
+    };
+  }, []);
 
   const toggleMute = useCallback(() => {
     setMuted((prev) => {
       const next = !prev;
+      audioUnlockedRef.current = true;
       setMutedState(next);
       return next;
     });

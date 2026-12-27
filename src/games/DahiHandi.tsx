@@ -56,7 +56,10 @@ const TARGET_TIERS = 7;
 const BASE_WIDTH = 66;
 const TIER_HEIGHT = 36;
 const TIER_GAP = 4;
-const PERFECT_TOLERANCE = 2.6;
+const PERFECT_SNAP_PX = 18;
+const PERFECT_SNAP_RATIO = 0.1; // 10% of the current tier width
+// Fair, responsive horizontal sweep speeds (% stage width per second) by tier 1..7
+const TIER_SPEEDS = [0, 24, 29, 35, 43, 52, 62, 72] as const;
 
 const TIER_PALETTE = [
   { color: '#C2410C', trim: '#FCD34D' },
@@ -119,6 +122,7 @@ export function DahiHandi({
   const calloutTimerRef = useRef<number | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const particlesRef = useRef<BurstParticle[]>([]);
   const particleRafRef = useRef<number | null>(null);
 
@@ -328,7 +332,7 @@ export function DahiHandi({
       lastTimeRef.current = now;
 
       const currentLevel = tiersRef.current.length;
-      const speed = 38 + currentLevel * 9.5;
+      const speed = TIER_SPEEDS[Math.min(currentLevel, TIER_SPEEDS.length - 1)] ?? 60;
       const maxX = Math.max(0, 100 - widthRef.current);
 
       let nextX = posRef.current + dirRef.current * speed * dt;
@@ -410,7 +414,10 @@ export function DahiHandi({
     }
 
     const diff = currX - prev.x;
-    const isPerfect = Math.abs(diff) <= PERFECT_TOLERANCE;
+    const stagePx = stageRef.current?.clientWidth || 420;
+    const pxTolerancePct = (PERFECT_SNAP_PX / stagePx) * 100;
+    const snapTolerancePct = Math.max(pxTolerancePct, prev.width * PERFECT_SNAP_RATIO);
+    const isPerfect = Math.abs(diff) <= snapTolerancePct;
     const placedX = isPerfect ? prev.x : leftOverlap;
     const placedW = isPerfect ? prev.width : overlapW;
 
@@ -543,6 +550,7 @@ export function DahiHandi({
       <main className="flex-1 w-full max-w-3xl mx-auto px-4 pb-8 pt-2 flex flex-col items-center justify-center">
         {/* Interactive Courtyard Tower Stage with subtle tier-lock screen shake */}
         <div
+          ref={stageRef}
           key={shakeState ? `shk-${shakeState.key}` : 'shk-idle'}
           role="button"
           tabIndex={0}

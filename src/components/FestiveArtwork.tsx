@@ -262,6 +262,59 @@ export function GuardIcon({
   );
 }
 
+export function CourtyardPillarIcon({ className = 'w-10 h-10' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+      {/* Ground shadow */}
+      <ellipse cx="32" cy="54" rx="22" ry="6" fill="#0B061B" fillOpacity="0.55" />
+      {/* Carved sandstone pedestal */}
+      <rect x="14" y="46" width="36" height="8" rx="2" fill="#B45309" />
+      <rect x="16" y="47" width="32" height="2.5" rx="1" fill="#FDE68A" fillOpacity="0.4" />
+      {/* Pillar column */}
+      <rect x="20" y="18" width="24" height="28" rx="2" fill="url(#pillarGrad)" />
+      {/* Fluted carvings */}
+      <line x1="25" y1="21" x2="25" y2="43" stroke="#78350F" strokeWidth="1.5" strokeOpacity="0.45" />
+      <line x1="32" y1="21" x2="32" y2="43" stroke="#FEF3C7" strokeWidth="1.4" strokeOpacity="0.28" />
+      <line x1="39" y1="21" x2="39" y2="43" stroke="#78350F" strokeWidth="1.5" strokeOpacity="0.45" />
+      {/* Top capital */}
+      <rect x="13" y="12" width="38" height="7" rx="2.5" fill="#D97706" />
+      <rect x="15" y="13.5" width="34" height="2.4" rx="1" fill="#FEF3C7" fillOpacity="0.55" />
+      {/* Decorative marigold band */}
+      <circle cx="24" cy="22" r="2.2" fill="#EA580C" />
+      <circle cx="32" cy="23.5" r="2.2" fill="#F59E0B" />
+      <circle cx="40" cy="22" r="2.2" fill="#EA580C" />
+      <defs>
+        <linearGradient id="pillarGrad" x1="20" y1="18" x2="44" y2="46" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#F59E0B" />
+          <stop offset="0.45" stopColor="#D97706" />
+          <stop offset="1" stopColor="#92400E" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
+export function ClayWaterPotIcon({ className = 'w-10 h-10' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+      {/* Ground shadow */}
+      <ellipse cx="32" cy="53" rx="21" ry="6" fill="#0B061B" fillOpacity="0.52" />
+      {/* Large back terracotta matka */}
+      <path d="M18 26C11 33 12 46 21 51C25 53 39 53 43 51C52 46 53 33 46 26H18Z" fill="#C2410C" />
+      <path d="M18 26C13 33 14 44 22 49C26 51 33 50 32 26H18Z" fill="#FB923C" fillOpacity="0.35" />
+      <ellipse cx="32" cy="25" rx="12" ry="4" fill="#7C2D12" stroke="#FCD34D" strokeWidth="2" />
+      <path d="M15.5 39L21 42L26.5 39L32 42L37.5 39L43 42L48.5 39" stroke="#FDE68A" strokeWidth="1.8" strokeLinecap="round" />
+      {/* Smaller perched clay pot */}
+      <path d="M24 14C20 18 21 25 26 27H38C43 25 44 18 40 14H24Z" fill="#EA580C" />
+      <ellipse cx="32" cy="14" rx="7.5" ry="2.8" fill="#7C2D12" stroke="#FDE68A" strokeWidth="1.6" />
+      {/* Water shimmer leaf */}
+      <circle cx="32" cy="20" r="1.4" fill="#FEF3C7" />
+      <circle cx="27" cy="20" r="1.2" fill="#FEF3C7" />
+      <circle cx="37" cy="20" r="1.2" fill="#FEF3C7" />
+    </svg>
+  );
+}
+
 // Bespoke inline SVG illustrations for the 3 Hub game cards.
 
 export function MakhanCardArt() {
